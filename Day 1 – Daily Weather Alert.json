@@ -1,0 +1,103 @@
+{
+  "name": "Day 1 – Daily Weather Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -336,
+        0
+      ],
+      "id": "24fb7ac4-38a6-4964-ab3e-44bf9c0233b7",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=13.08&longitude=80.27&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia/Kolkata&forecast_days=1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -160,
+        0
+      ],
+      "id": "fd313f5e-a183-4043-9da9-20c8c712bbfc",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "chatId": "9213727150",
+        "text": "=🌤 Good morning Sarala! Today's Chennai weather:\n\n🌡 Now: {{ $json.current.temperature_2m }}°C\n🔺 Max: {{ $json.daily.temperature_2m_max[0] }}°C\n🔻 Min: {{ $json.daily.temperature_2m_min[0] }}°C\n☔ Rain chance: {{ $json.daily.precipitation_probability_max[0] }}%\n\nHave a great day! 💪",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        64,
+        0
+      ],
+      "id": "cc2cea28-b85a-450f-8add-35770b2435e3",
+      "name": "Send a text message",
+      "webhookId": "daf60c2b-a401-4e98-aaed-158a7b06945c",
+      "credentials": {
+        "telegramApi": {
+          "id": "SH1tjoVCZG2hIgZg",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "7f29e2e2-407e-4b62-aae8-190f7d48fe48",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "858a239c01306b526661f4b8871f5deadf80e18277b3471c5453fa9a2d3ef6e5"
+  },
+  "nodeGroups": [],
+  "id": "XOFmpjEaBD3MzbUZ",
+  "tags": []
+}
