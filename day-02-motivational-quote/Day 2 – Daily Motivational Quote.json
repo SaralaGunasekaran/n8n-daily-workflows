@@ -1,0 +1,142 @@
+{
+  "name": "Day 2 – Daily Motivational Quote",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7,
+              "triggerAtMinute": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -336,
+        -16
+      ],
+      "id": "10357e00-80dd-4201-8e2d-b56f739d086d",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://zenquotes.io/api/random",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -160,
+        -16
+      ],
+      "id": "18cc9ad9-4388-4b1b-8f92-abcfc6bc10d4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "908f0e03-a93b-4cd3-9410-8679470edbf6",
+              "name": "quote",
+              "value": "={{ $json.q }}",
+              "type": "string"
+            },
+            {
+              "id": "4e292981-6d95-41c7-b84a-416c4cd87b38",
+              "name": "author",
+              "value": "={{ $json.a }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        16,
+        -16
+      ],
+      "id": "8e3e4137-4dfc-418b-8f3e-166c526b0add",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "chatId": "9213727150",
+        "text": "=Good morning Sarala! Here is your quote for today:\n\n\"{{ $json.quote }}\"\n– {{ $json.author }}\n\nQuotes provided by ZenQuotes.io",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        -16
+      ],
+      "id": "6431fd02-f8b5-4a17-9039-02e2f7e3dd0b",
+      "name": "Send a text message",
+      "webhookId": "33c00ee2-2785-4c45-bfeb-976a3be636ac",
+      "credentials": {
+        "telegramApi": {
+          "id": "SH1tjoVCZG2hIgZg",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "24e2e388-8040-494a-a308-d364398b40dc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "858a239c01306b526661f4b8871f5deadf80e18277b3471c5453fa9a2d3ef6e5"
+  },
+  "nodeGroups": [],
+  "id": "TlSreLI5hoVY6Tep",
+  "tags": []
+}
