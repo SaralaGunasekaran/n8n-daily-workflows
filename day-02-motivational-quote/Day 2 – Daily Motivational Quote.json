@@ -66,7 +66,7 @@
     },
     {
       "parameters": {
-        "chatId": "9213727150",
+        "chatId": "YOUR_CHAT_ID",
         "text": "=Good morning Sarala! Here is your quote for today:\n\n\"{{ $json.quote }}\"\n– {{ $json.author }}\n\nQuotes provided by ZenQuotes.io",
         "additionalFields": {
           "appendAttribution": false
