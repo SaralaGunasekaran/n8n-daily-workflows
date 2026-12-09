@@ -68,7 +68,7 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "https://docs.google.com/spreadsheets/d/1Xn16FcXAvkYVsQHFsqmcc4NHl1sc0YSyTTkGSk5Tek8/edit?gid=0#gid=0",
+          "value": "YOUR_GOOGLE_SHEET_URL",
           "mode": "url"
         },
         "sheetName": {
