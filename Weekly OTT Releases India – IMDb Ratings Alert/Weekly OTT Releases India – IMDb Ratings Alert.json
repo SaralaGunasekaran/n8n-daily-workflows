@@ -207,7 +207,7 @@
     },
     {
       "parameters": {
-        "chatId": "9213727150",
+        "chatId": "YOUR_CHAT_ID",
         "text": "={{ '<b>New on OTT this week (India)</b>\\n' + $now.minus({days: 7}).toFormat('dd LLL') + ' – ' + $now.toFormat('dd LLL yyyy') + '\\n\\n' + $json.movies.map((m, i) => (i + 1) + '. <b>' + m.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</b> (' + m.language + ')\\n    ' + m.platform.replace(/&/g, '&amp;') + '  |  On OTT from ' + m.ott_date + '\\n    ' + m.rating).join('\\n\\n') }}",
         "additionalFields": {
           "appendAttribution": false,
