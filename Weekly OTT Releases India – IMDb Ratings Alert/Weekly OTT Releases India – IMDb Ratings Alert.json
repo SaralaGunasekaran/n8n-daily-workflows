@@ -1,0 +1,471 @@
+{
+  "name": "Weekly OTT Releases India – IMDb Ratings Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -576,
+        -32
+      ],
+      "id": "2336a3d3-56e5-4db3-ba91-24829254fa9c",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.tmdb.org/3/discover/movie?watch_region=IN&region=IN&with_watch_providers=8|119|2336|232|237|309|532&with_watch_monetization_types=flatrate&with_release_type=4&release_date.gte={{ $now.minus({days: 7}).toFormat('yyyy-MM-dd') }}&release_date.lte={{ $now.toFormat('yyyy-MM-dd') }}&sort_by=popularity.desc",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -384,
+        -32
+      ],
+      "id": "d8351ab7-79fc-4f91-8d63-683f440139c6",
+      "name": "TMDB – This Week's OTT Movies",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "r0jGAPkf0fNYutTC",
+          "name": "TMDB API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        -160,
+        -32
+      ],
+      "id": "d0573522-578a-4410-9797-af63b7d1cbea",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.tmdb.org/3/movie/{{ $json.id }}?append_to_response=watch/providers",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Connection",
+              "value": "close"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        160
+      ],
+      "id": "bd09eb49-bdea-48c0-9e4f-823c5a884452",
+      "name": "TMDB Details",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "r0jGAPkf0fNYutTC",
+          "name": "TMDB API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "8fca6e63-6e84-4cf3-bc2d-cee8fc7cf6c1",
+      "name": "Loop Over Movies",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        80,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "title",
+              "type": "string",
+              "value": "={{ $json.title }}"
+            },
+            {
+              "id": "a2",
+              "name": "language",
+              "type": "string",
+              "value": "={{ ($json.spoken_languages || [])[0]?.english_name || $json.original_language }}"
+            },
+            {
+              "id": "a3",
+              "name": "platform",
+              "type": "string",
+              "value": "={{ ((($json['watch/providers'] || {}).results || {}).IN?.flatrate || []).filter(p => [8,119,2336,232,237,309,532].includes(p.provider_id)).map(p => p.provider_name).join(', ') || 'OTT' }}"
+            },
+            {
+              "id": "a4",
+              "name": "ott_date",
+              "type": "string",
+              "value": "={{ $('Loop Over Movies').item.json.release_date ? DateTime.fromISO($('Loop Over Movies').item.json.release_date).toFormat('dd LLL yyyy') : 'N/A' }}"
+            },
+            {
+              "id": "a5",
+              "name": "imdb_id",
+              "type": "string",
+              "value": "={{ $json.imdb_id || '' }}"
+            },
+            {
+              "id": "a6",
+              "name": "tmdb_rating",
+              "type": "number",
+              "value": "={{ $json.vote_average || 0 }}"
+            },
+            {
+              "id": "a7",
+              "name": "tmdb_votes",
+              "type": "number",
+              "value": "={{ $json.vote_count || 0 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5e3c7812-f742-4809-8d14-aed73c63eebe",
+      "name": "Prepare Movie",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        688,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "rating_sort",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c6b9ab33-9258-4570-b361-c5837a52540e",
+      "name": "Sort by IMDb Rating",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        736,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "movies",
+        "options": {}
+      },
+      "id": "3de3be8a-4f54-4e4a-a379-7c95ac50e0a0",
+      "name": "Combine Movies",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "9213727150",
+        "text": "={{ '<b>New on OTT this week (India)</b>\\n' + $now.minus({days: 7}).toFormat('dd LLL') + ' – ' + $now.toFormat('dd LLL yyyy') + '\\n\\n' + $json.movies.map((m, i) => (i + 1) + '. <b>' + m.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</b> (' + m.language + ')\\n    ' + m.platform.replace(/&/g, '&amp;') + '  |  On OTT from ' + m.ott_date + '\\n    ' + m.rating).join('\\n\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "8f1a3fdf-fc23-43a3-9434-50476608860a",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1184,
+        -192
+      ],
+      "webhookId": "fcdd3cb6-1a95-4ae3-9ce0-d795c37e443c",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "telegramApi": {
+          "id": "SH1tjoVCZG2hIgZg",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://datasets.imdbws.com/title.ratings.tsv.gz",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "980791db-e123-4fd8-8f7c-c650903e07d7",
+      "name": "Download IMDb Ratings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        64,
+        -192
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "parameters": {},
+      "id": "ee7c14a5-0234-4bc3-ac4c-d8f38209f060",
+      "name": "Unzip Ratings File",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Read the unzipped IMDb ratings file (one line per title: tconst, averageRating, numVotes)\nconst binaryKey = Object.keys($input.first().binary || {})[0];\nconst buffer = await this.helpers.getBinaryDataBuffer(0, binaryKey);\nconst text = '\\n' + buffer.toString('utf8');\n\n// 2. Get this week's movies from the loop's \"done\" output\nconst movies = $('Loop Over Movies').all(0).map(item => item.json);\n\n// 3. For each movie, find its IMDb ID in the file and read the rating\nreturn movies.map(movie => {\n  let imdbRating = null;\n  let imdbVotes = 0;\n\n  if (movie.imdb_id) {\n    const start = text.indexOf('\\n' + movie.imdb_id + '\\t');\n    if (start !== -1) {\n      const end = text.indexOf('\\n', start + 1);\n      const columns = text.slice(start + 1, end === -1 ? undefined : end).trim().split('\\t');\n      imdbRating = parseFloat(columns[1]);\n      imdbVotes = parseInt(columns[2], 10);\n    }\n  }\n\n  // 4. Build the rating text (IMDb first, TMDB as backup)\n  let rating;\n  let ratingSort;\n  if (imdbRating) {\n    rating = 'IMDb ' + imdbRating.toFixed(1) + '/10 (' + imdbVotes.toLocaleString('en-IN') + ' votes)';\n    ratingSort = 10 + imdbRating;\n  } else if (movie.tmdb_votes > 0) {\n    rating = 'IMDb not rated yet (TMDB ' + Number(movie.tmdb_rating).toFixed(1) + '/10)';\n    ratingSort = Number(movie.tmdb_rating);\n  } else {\n    rating = 'Not rated yet';\n    ratingSort = 0;\n  }\n\n  return { json: { ...movie, imdb_rating: imdbRating, imdb_votes: imdbVotes, rating, rating_sort: ratingSort } };\n});"
+      },
+      "id": "fbf3daed-1569-4881-aa34-839fa8fdec02",
+      "name": "Add IMDb Ratings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        -192
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "TMDB – This Week's OTT Movies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMDB – This Week's OTT Movies": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Movies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Movies": {
+      "main": [
+        [
+          {
+            "node": "Download IMDb Ratings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "TMDB Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Movie": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Movies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort by IMDb Rating": {
+      "main": [
+        [
+          {
+            "node": "Combine Movies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Movies": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMDB Details": {
+      "main": [
+        [
+          {
+            "node": "Prepare Movie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download IMDb Ratings": {
+      "main": [
+        [
+          {
+            "node": "Unzip Ratings File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unzip Ratings File": {
+      "main": [
+        [
+          {
+            "node": "Add IMDb Ratings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add IMDb Ratings": {
+      "main": [
+        [
+          {
+            "node": "Sort by IMDb Rating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "a5945f48-d0f3-4c94-990d-d7d67d797979",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "858a239c01306b526661f4b8871f5deadf80e18277b3471c5453fa9a2d3ef6e5"
+  },
+  "nodeGroups": [
+    {
+      "id": "92cf74a4-b92a-4592-aff3-54449879ed66",
+      "name": "Fetch this week's releases",
+      "nodeIds": [
+        "d8351ab7-79fc-4f91-8d63-683f440139c6",
+        "d0573522-578a-4410-9797-af63b7d1cbea"
+      ],
+      "description": "Asks TMDB for movies with a digital release in India in the last 7 days on 7 OTT platforms, then splits them into one item per movie"
+    },
+    {
+      "id": "f23b2c62-7a08-46be-a2f5-892ba9241938",
+      "name": "Enrich each movie",
+      "nodeIds": [
+        "bd09eb49-bdea-48c0-9e4f-823c5a884452",
+        "5e3c7812-f742-4809-8d14-aed73c63eebe"
+      ],
+      "description": "For one movie at a time: TMDB details (IMDb ID, platform), OMDb IMDb rating, then a clean record"
+    },
+    {
+      "id": "9200a0ed-5432-4aca-84a1-c9dbbac11e23",
+      "name": "Build and send digest",
+      "nodeIds": [
+        "c6b9ab33-9258-4570-b361-c5837a52540e",
+        "3de3be8a-4f54-4e4a-a379-7c95ac50e0a0",
+        "8f1a3fdf-fc23-43a3-9434-50476608860a"
+      ],
+      "description": "Sorts movies by IMDb rating, combines them into one list and sends the weekly message to Telegram"
+    },
+    {
+      "id": "8dfccf82-215c-4904-9751-67abdecc7c88",
+      "name": "Add IMDb ratings",
+      "nodeIds": [
+        "980791db-e123-4fd8-8f7c-c650903e07d7",
+        "ee7c14a5-0234-4bc3-ac4c-d8f38209f060",
+        "fbf3daed-1569-4881-aa34-839fa8fdec02"
+      ],
+      "description": "Downloads IMDb's official daily ratings file once, unzips it, and looks up each movie's IMDb rating (TMDB rating as backup)"
+    }
+  ],
+  "id": "RaLiGluxCk7CSVpY",
+  "tags": []
+}
