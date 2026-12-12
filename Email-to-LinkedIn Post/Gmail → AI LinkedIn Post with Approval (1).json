@@ -1,0 +1,901 @@
+{
+  "name": "Gmail → AI LinkedIn Post with Approval",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "subject:\"New LinkedIn Request\"",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "id": "7ef44dab-254a-4dab-a2d6-ecaa6e23440c",
+      "name": "New Post Request Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        144
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "fkhE3N7snDL4fI6u",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "481f022b-1e02-4530-b255-e55db18432f4",
+      "name": "Mark Request As Read",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        384,
+        48
+      ],
+      "webhookId": "e99d1b1d-9c06-41d6-a5de-044e7f86310b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "fkhE3N7snDL4fI6u",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Current date and time (IST): {{ $now.setZone(\"Asia/Kolkata\").toISO() }}\n\nEmail body:\n{{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You read an email in which the user says what to post on LinkedIn and when. It may be in English, Tamil or Tanglish. Ignore email signatures and quoted replies. Extract: topic (clear English description of the post subject), scheduledTime (ISO 8601 with +05:30 offset, resolving words like today/tomorrow/evening relative to the current IST time; if no time is given, use the current time), notes (any extra instructions such as tone, length, hashtags; empty string if none)."
+        }
+      },
+      "id": "8ae7e960-5cb5-4e6d-a4f7-3f72593e5dfc",
+      "name": "Understand Request",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        304,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "a4a9d70d-4f41-40dc-97b8-93fd2f8e8e92",
+      "name": "Parse Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        320,
+        608
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "YFLArHhLiv0LZwwJ",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"topic\": \"AI in healthcare\", \"scheduledTime\": \"2026-11-21T10:00:00+05:30\", \"notes\": \"keep it short, add hashtags\" }"
+      },
+      "id": "5306ffe4-318f-47dd-9625-97a47383880b",
+      "name": "Request Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "topic",
+              "value": "={{ $json.output.topic }}",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "scheduledTime",
+              "value": "={{ $json.output.scheduledTime }}",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "notes",
+              "value": "={{ $json.output.notes }}",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "userEmail",
+              "value": "={{ $(\"New Post Request Email\").item.json.from.value[0].address }}",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "feedback",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "previousPost",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d5cce642-e81c-4f6b-9d64-5b877a5d8a4c",
+      "name": "Initial Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        656,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Topic: {{ $json.topic }}\nExtra notes: {{ $json.notes || \"none\" }}\n\n{{ $json.feedback ? \"This is a REVISION. Previous draft:\\n\" + $json.previousPost + \"\\n\\nUser requested these changes:\\n\" + $json.feedback + \"\\n\\nApply exactly these changes and keep everything else that was good.\" : \"Write the first draft.\" }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert LinkedIn ghostwriter. Write an engaging, professional LinkedIn post in English: a strong hook in the first line, short readable paragraphs, 1-3 key takeaways, a closing question or call to action, and 3-5 relevant hashtags. Keep it under 1300 characters. Also write imagePrompt: a detailed prompt for a modern, clean, professional poster image for this post (bold short headline text of max 6 words, simple layout, brand-neutral colours, no logos, no real people).Return exactly two fields at the same level: postText and imagePrompt. Do not put imagePrompt inside any other object."
+        }
+      },
+      "id": "af97a43f-154a-4789-8731-9467589eee55",
+      "name": "Write LinkedIn Post",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        800,
+        368
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "f2bf099f-8ab6-4306-8eda-8c3c09bf83ee",
+      "name": "Writer Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        592
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "YFLArHhLiv0LZwwJ",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"postText\": \"Full LinkedIn post with line breaks and hashtags\", \"imagePrompt\": \"Detailed prompt for a clean professional poster image\" }"
+      },
+      "id": "29703b52-a9e3-497d-8bc9-0dc041fbde28",
+      "name": "Post Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        944,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-image-1-mini"
+        },
+        "prompt": "={{ $json.output.imagePrompt }}",
+        "options": {
+          "quality": "medium",
+          "size": "1024x1024"
+        }
+      },
+      "id": "09e8cf18-342f-40e6-8b74-432e007ace7f",
+      "name": "Generate Poster",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1152,
+        368
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "YFLArHhLiv0LZwwJ",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Initial Context\").item.json.userEmail }}",
+        "subject": "=🖼️ LinkedIn Draft Preview: {{ $(\"Initial Context\").item.json.topic }}",
+        "emailType": "text",
+        "message": "=Poster is attached.\n\n----- LinkedIn Post -----\n\n{{ $(\"Write LinkedIn Post\").item.json.output.postText }}\n\n-------------------------\nScheduled: {{ DateTime.fromISO($(\"Initial Context\").item.json.scheduledTime).setZone(\"Asia/Kolkata\").toFormat(\"dd MMM yyyy, hh:mm a\") }} IST\n\nAn approval email will arrive next — click Respond there.",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "id": "3db6c12e-b279-478e-bae4-b8bf5d559af6",
+      "name": "Email Draft Preview",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1376,
+        368
+      ],
+      "webhookId": "1e3cf367-99f4-4405-bae9-0e302340d7ed",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "fkhE3N7snDL4fI6u",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "={{ $(\"Initial Context\").item.json.userEmail }}",
+        "subject": "=✅ Approve LinkedIn Post? {{ $(\"Initial Context\").item.json.topic }}",
+        "message": "=Please review the draft (previous email has the poster).\n\n{{ $(\"Write LinkedIn Post\").item.json.output.postText }}\n\nClick Respond and choose Approve / Modify / Reject.",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Modify"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Changes",
+              "fieldType": "textarea",
+              "placeholder": "Only for Modify: what should change in the post or poster?"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3b1b90ad-37c6-43f9-9f75-1dfe2b76166c",
+      "name": "Ask For Approval",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        336
+      ],
+      "webhookId": "33ab3590-23b0-48dd-9ec1-a20c7450a3fe",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "fkhE3N7snDL4fI6u",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.data?.Decision ?? $json.Decision }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "Approve"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Approve"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.data?.Decision ?? $json.Decision }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "Modify"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Modify"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.data?.Decision ?? $json.Decision }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "Reject"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Reject"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "86d29611-ed2e-497c-8101-21c0e616b23c",
+      "name": "Route Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1552,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $(\"Initial Context\").item.json.scheduledTime }}"
+      },
+      "id": "b96666c2-8083-48ce-9417-1d079b401a22",
+      "name": "Wait Until Scheduled Time",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1856,
+        128
+      ],
+      "webhookId": "680bb0e0-4f9d-4652-a24d-bd4fa93fa51c"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "postText",
+              "value": "={{ $(\"Write LinkedIn Post\").item.json.output.postText }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "data",
+              "value": "={{ $(\"Generate Poster\").item.binary.data }}",
+              "type": "binary"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ae9e8ced-ce17-4339-acf1-66003d9bff18",
+      "name": "Attach Poster & Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2080,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "person": "={{ $('Get My LinkedIn ID').item.json.sub }}",
+        "text": "={{ $json.postText }}",
+        "shareMediaCategory": "IMAGE",
+        "additionalFields": {
+          "visibility": "PUBLIC"
+        }
+      },
+      "id": "5441e856-d2d4-4d46-9cff-f7ebf1acf92a",
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        2304,
+        128
+      ],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "TuAiWFFjX0zBcGoV",
+          "name": "LinkedIn account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Initial Context\").item.json.userEmail }}",
+        "subject": "=🎉 Posted on LinkedIn: {{ $(\"Initial Context\").item.json.topic }}",
+        "emailType": "text",
+        "message": "=Your post is live!\nhttps://www.linkedin.com/feed/update/{{ $json.urn }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1efbfa06-3a19-4a8a-960e-fe371ecd1f2d",
+      "name": "Email Posted Confirmation",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2528,
+        128
+      ],
+      "webhookId": "e3342f86-4b38-421f-897a-59a246fb065a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "fkhE3N7snDL4fI6u",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "m1",
+              "name": "topic",
+              "value": "={{ $(\"Initial Context\").item.json.topic }}",
+              "type": "string"
+            },
+            {
+              "id": "m2",
+              "name": "scheduledTime",
+              "value": "={{ $(\"Initial Context\").item.json.scheduledTime }}",
+              "type": "string"
+            },
+            {
+              "id": "m3",
+              "name": "notes",
+              "value": "={{ $(\"Initial Context\").item.json.notes }}",
+              "type": "string"
+            },
+            {
+              "id": "m4",
+              "name": "userEmail",
+              "value": "={{ $(\"Initial Context\").item.json.userEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "m6",
+              "name": "feedback",
+              "value": "={{ $json.data?.Changes ?? $json.Changes ?? \"Improve the post\" }}",
+              "type": "string"
+            },
+            {
+              "id": "m7",
+              "name": "previousPost",
+              "value": "={{ $(\"Write LinkedIn Post\").item.json.output.postText }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "47e40495-34ac-4b8f-b5c7-26bb0582cc54",
+      "name": "Modify Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1968,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Initial Context\").item.json.userEmail }}",
+        "subject": "=❌ LinkedIn post cancelled: {{ $(\"Initial Context\").item.json.topic }}",
+        "emailType": "text",
+        "message": "Okay, this post was rejected and will not be published.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9cb56c9a-a6fd-4758-b46d-67e34dab73c5",
+      "name": "Email Rejected Notice",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1968,
+        432
+      ],
+      "webhookId": "2735708c-d421-4c8e-a5e2-0a0a9bf58e8e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "fkhE3N7snDL4fI6u",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## How to use\nSend an email to your own Gmail with subject **New LinkedIn Request**.\nBody example: \"Tomorrow 10am post about AI in healthcare\".\n\nYou get a preview email (poster attached) + an approval email → click **Respond** → Approve / Modify (type changes) / Reject.\n\n## Setup\n1. Post to LinkedIn: connect LinkedIn OAuth, pick your profile in **Person**\n2. Activate the workflow",
+        "color": 4
+      },
+      "id": "58a25e1c-9f27-484b-a6ae-d3ef94ccb69b",
+      "name": "Sticky Note ccbfb7ad",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.linkedin.com/v2/userinfo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "linkedInOAuth2Api",
+        "options": {}
+      },
+      "id": "d54012e7-32db-4e86-aea0-2ab341620096",
+      "name": "Get My LinkedIn ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1968,
+        0
+      ],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "TuAiWFFjX0zBcGoV",
+          "name": "LinkedIn account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Post Request Email": {
+      "main": [
+        [
+          {
+            "node": "Mark Request As Read",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Understand Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Understand Request": {
+      "main": [
+        [
+          {
+            "node": "Initial Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Understand Request",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Understand Request",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initial Context": {
+      "main": [
+        [
+          {
+            "node": "Write LinkedIn Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write LinkedIn Post": {
+      "main": [
+        [
+          {
+            "node": "Generate Poster",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write LinkedIn Post",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write LinkedIn Post",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Poster": {
+      "main": [
+        [
+          {
+            "node": "Email Draft Preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Draft Preview": {
+      "main": [
+        [
+          {
+            "node": "Ask For Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask For Approval": {
+      "main": [
+        [
+          {
+            "node": "Route Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Decision": {
+      "main": [
+        [
+          {
+            "node": "Wait Until Scheduled Time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Modify Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email Rejected Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Poster & Text": {
+      "main": [
+        [
+          {
+            "node": "Post to LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Email Posted Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modify Context": {
+      "main": [
+        [
+          {
+            "node": "Write LinkedIn Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Until Scheduled Time": {
+      "main": [
+        [
+          {
+            "node": "Get My LinkedIn ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get My LinkedIn ID": {
+      "main": [
+        [
+          {
+            "node": "Attach Poster & Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "86ce6bc4-ad46-4afe-8ef0-fd5ca98dd036",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "858a239c01306b526661f4b8871f5deadf80e18277b3471c5453fa9a2d3ef6e5"
+  },
+  "nodeGroups": [
+    {
+      "id": "91bdb6f4-fccc-40f1-a8ef-f3461d9a8981",
+      "name": "Understand request",
+      "nodeIds": [
+        "8ae7e960-5cb5-4e6d-a4f7-3f72593e5dfc",
+        "a4a9d70d-4f41-40dc-97b8-93fd2f8e8e92",
+        "5306ffe4-318f-47dd-9625-97a47383880b",
+        "d5cce642-e81c-4f6b-9d64-5b877a5d8a4c"
+      ],
+      "description": "Reads your email and pulls out the post topic, the time to post, and any extra notes"
+    },
+    {
+      "id": "9010d4f6-725c-4123-a7b1-cae5dc2ff188",
+      "name": "Create draft",
+      "nodeIds": [
+        "af97a43f-154a-4789-8731-9467589eee55",
+        "f2bf099f-8ab6-4306-8eda-8c3c09bf83ee",
+        "29703b52-a9e3-497d-8bc9-0dc041fbde28",
+        "09e8cf18-342f-40e6-8b74-432e007ace7f",
+        "3db6c12e-b279-478e-bae4-b8bf5d559af6"
+      ],
+      "description": "Writes the LinkedIn post (or revises it with your changes), generates the poster, and emails you a preview"
+    },
+    {
+      "id": "c802c0fa-a51f-4d74-86d5-1fef926ee720",
+      "name": "Approval",
+      "nodeIds": [
+        "3b1b90ad-37c6-43f9-9f75-1dfe2b76166c",
+        "86d29611-ed2e-497c-8101-21c0e616b23c"
+      ],
+      "description": "Emails you an approval form with Approve / Modify / Reject and routes your answer"
+    },
+    {
+      "id": "63387e32-4cc5-4599-8b72-76a24d0b1f58",
+      "name": "Publish",
+      "nodeIds": [
+        "b96666c2-8083-48ce-9417-1d079b401a22",
+        "d54012e7-32db-4e86-aea0-2ab341620096",
+        "ae9e8ced-ce17-4339-acf1-66003d9bff18",
+        "5441e856-d2d4-4d46-9cff-f7ebf1acf92a",
+        "1efbfa06-3a19-4a8a-960e-fe371ecd1f2d"
+      ],
+      "description": "After approval, waits until the scheduled time, posts text + poster to LinkedIn, and emails you the link"
+    }
+  ],
+  "id": "4i64kT2qSPNsVGyJ",
+  "tags": []
+}
