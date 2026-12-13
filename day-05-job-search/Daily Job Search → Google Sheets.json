@@ -1,0 +1,606 @@
+{
+  "name": "Daily Job Search → Google Sheets",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "connections": {
+    "Every Day 9 AM IST": {
+      "main": [
+        [
+          {
+            "node": "Read Job Titles (Settings tab)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Job Titles (Settings tab)": {
+      "main": [
+        [
+          {
+            "node": "Keep Active Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Active Searches": {
+      "main": [
+        [
+          {
+            "node": "Search LinkedIn Jobs (Apify)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Naukri Jobs (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search LinkedIn Jobs (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Format LinkedIn Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Naukri Jobs (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Format Naukri Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format LinkedIn Jobs": {
+      "main": [
+        [
+          {
+            "node": "Combine Both Portals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Naukri Jobs": {
+      "main": [
+        [
+          {
+            "node": "Combine Both Portals",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Combine Both Portals": {
+      "main": [
+        [
+          {
+            "node": "Keep Relevant Jobs + Build Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Relevant Jobs + Build Rows": {
+      "main": [
+        [
+          {
+            "node": "Skip Jobs Already Added",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Jobs Already Added": {
+      "main": [
+        [
+          {
+            "node": "Add Jobs to Sheet (Jobs tab)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "ddcb3a5b-117c-430c-85e5-d4cb10dc30b8",
+      "name": "Every Day 9 AM IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b0e14808-2c83-4bef-a105-30e3bbcc8267",
+      "name": "Read Job Titles (Settings tab)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Daily Job Search"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Settings"
+        }
+      }
+    },
+    {
+      "id": "aaa4cf4c-6f10-4243-bbf2-8ee8ffafb131",
+      "name": "Keep Active Searches",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json[\"Job Title\"] || \"\").trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ String($json[\"Active\"] || \"Yes\").trim().toLowerCase() }}",
+              "rightValue": "no",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "db28cd30-a8e9-475f-962c-5197df8227cf",
+      "name": "Keep Relevant Jobs + Build Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const today = $now.setZone('Asia/Kolkata').toFormat('dd-MMM-yyyy');\nconst clean = (v) => String(v || '').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, \"'\").replace(/&quot;/g, '\"').replace(/\\s+/g, ' ').trim();\n// Generic words that do not say what the job is about\nconst generic = new Set(['engineer', 'specialist', 'expert', 'developer', 'senior', 'junior', 'lead', 'manager', 'executive', 'associate', 'consultant', 'analyst', 'and', 'of', 'the', 'for', 'jobs', 'job']);\nconst words = (s) => clean(s).toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !generic.has(w));\nconst byKey = new Map();\nfor (const item of $input.all()) {\n  const j = item.json;\n  const title = clean(j['Job Title']);\n  const company = clean(j['Company']);\n  const link = String(j['Apply Link'] || '').trim();\n  if (!title || !link) continue;\n\n  // Searched For looks like \"AI Automation Specialist - Chennai\"\n  const searched = clean(j['Searched For']);\n  const cut = searched.lastIndexOf(' - ');\n  const searchTitle = cut > -1 ? searched.slice(0, cut) : searched;\n  const searchPlace = cut > -1 ? searched.slice(cut + 3).toLowerCase() : '';\n\n  // 1. Relevance: the job title must share at least one key word with the searched title\n  const jobWords = new Set(words(title));\n  if (!words(searchTitle).some(w => jobWords.has(w))) continue;\n\n  // 2. Location: for a city search, keep jobs in that city (or remote)\n  const place = clean(j['Location']).toLowerCase();\n  if (searchPlace && searchPlace !== 'remote' && !place.includes(searchPlace) && !/remote|anywhere|work from home/.test(place)) continue;\n\n  const key = (title + '|' + company).toLowerCase();\n  if (byKey.has(key)) {\n    const first = byKey.get(key);\n    if (first['Source Portal'] !== j['Portal'] && !first['Also Listed On'].includes(j['Portal'])) {\n      first['Also Listed On'] = [first['Also Listed On'], j['Portal']].filter(Boolean).join(', ');\n    }\n    continue;\n  }\n  byKey.set(key, {\n    'Date Found': today,\n    'Searched For': searched,\n    'Job Title': title,\n    'Company': company,\n    'Location': clean(j['Location']),\n    'Posted': clean(j['Posted']),\n    'Source Portal': j['Portal'],\n    'Apply Link': link,\n    'Also Listed On': '',\n    'Status': 'Not applied',\n    'Job Key': key\n  });\n}\nreturn [...byKey.values()].map(row => ({ json: row }));"
+      }
+    },
+    {
+      "id": "68316341-4e56-4b12-b42f-3845bdf530ba",
+      "name": "Skip Jobs Already Added",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json[\"Job Key\"] }}",
+        "options": {
+          "historySize": 10000
+        }
+      }
+    },
+    {
+      "id": "b8bbc3b7-71dc-47dd-8149-ca085de57078",
+      "name": "Add Jobs to Sheet (Jobs tab)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Daily Job Search"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Jobs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date Found": "={{ $json[\"Date Found\"] }}",
+            "Searched For": "={{ $json[\"Searched For\"] }}",
+            "Job Title": "={{ $json[\"Job Title\"] }}",
+            "Company": "={{ $json[\"Company\"] }}",
+            "Location": "={{ $json[\"Location\"] }}",
+            "Posted": "={{ $json[\"Posted\"] }}",
+            "Source Portal": "={{ $json[\"Source Portal\"] }}",
+            "Apply Link": "={{ $json[\"Apply Link\"] ? '=HYPERLINK(\"' + $json[\"Apply Link\"].replace(/\"/g, '%22') + '\",\"Apply on ' + String($json[\"Source Portal\"] || 'job site').replace(/\"/g, '') + '\")' : '' }}",
+            "Also Listed On": "={{ $json[\"Also Listed On\"] }}",
+            "Status": "={{ $json[\"Status\"] }}"
+          },
+          "schema": [
+            {
+              "id": "Date Found",
+              "displayName": "Date Found",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Searched For",
+              "displayName": "Searched For",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Job Title",
+              "displayName": "Job Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Posted",
+              "displayName": "Posted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source Portal",
+              "displayName": "Source Portal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Apply Link",
+              "displayName": "Apply Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Also Listed On",
+              "displayName": "Also Listed On",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      }
+    },
+    {
+      "id": "01e74c38-b5c6-443b-9a5f-ec765d762c69",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ],
+      "parameters": {
+        "content": "## Daily Job Search to Google Sheets\nRuns every day at 9:00 AM IST.\n\n**Setup (one time)**\n1. Google Sheet with two tabs: **Settings** and **Jobs**.\n2. **Settings** row 1: `Job Title | Location | Active`. One row per search, e.g. `Data Analyst | Chennai | Yes`. Use `Remote` for remote jobs.\n3. **Jobs** row 1: `Date Found | Searched For | Job Title | Company | Location | Posted | Source Portal | Apply Link | Also Listed On | Status`.\n4. Pick that sheet in both Google Sheets nodes, and add your Apify API token (Header Auth: `Authorization` = `Bearer <token>`) to both search nodes.\n\nSearches LinkedIn and Naukri directly through Apify (LinkedIn last 24 hours, Naukri last 3 days), top 10 per search per portal.",
+        "color": 4,
+        "width": 560,
+        "height": 420
+      }
+    },
+    {
+      "name": "Search LinkedIn Jobs (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/curious_coder~linkedin-jobs-scraper/run-sync-get-dataset-items?timeout=280",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keywords: $json[\"Job Title\"].trim() + (String($json[\"Location\"] || '').trim().toLowerCase() === 'remote' ? ' remote' : ''), location: String($json[\"Location\"] || '').trim().toLowerCase() === 'remote' ? 'India' : String($json[\"Location\"] || 'India').trim(), datePosted: 'past24Hours', limitPerSource: 10, scrapeCompany: false }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "name": "Search Naukri Jobs (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/valig~naukri-jobs-scraper/run-sync-get-dataset-items?timeout=280",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({ keywords: $json[\"Job Title\"].trim(), sort: 'r', jobAge: '3', limit: 10 }, String($json[\"Location\"] || '').trim().toLowerCase() === 'remote' ? { wfhType: ['2'] } : ($json[\"Location\"] ? { location: String($json[\"Location\"]).trim().toLowerCase() } : {}))) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "name": "Format LinkedIn Jobs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        180
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "portal",
+              "name": "Portal",
+              "value": "LinkedIn",
+              "type": "string"
+            },
+            {
+              "id": "searched",
+              "name": "Searched For",
+              "value": "={{ [$('Keep Active Searches').item.json[\"Job Title\"], $('Keep Active Searches').item.json[\"Location\"]].filter(Boolean).join(' - ') }}",
+              "type": "string"
+            },
+            {
+              "id": "f0",
+              "name": "Job Title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "Company",
+              "value": "={{ $json.companyName }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "Location",
+              "value": "={{ $json.location }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "Posted",
+              "value": "={{ $json.postedAtRelative || $json.postedAt || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "Apply Link",
+              "value": "={{ $json.applyUrl || $json.link || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Format Naukri Jobs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        440
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "portal",
+              "name": "Portal",
+              "value": "Naukri",
+              "type": "string"
+            },
+            {
+              "id": "searched",
+              "name": "Searched For",
+              "value": "={{ [$('Keep Active Searches').item.json[\"Job Title\"], $('Keep Active Searches').item.json[\"Location\"]].filter(Boolean).join(' - ') }}",
+              "type": "string"
+            },
+            {
+              "id": "f0",
+              "name": "Job Title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "f1",
+              "name": "Company",
+              "value": "={{ $json.company && $json.company.name }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "Location",
+              "value": "={{ ($json.locations || []).map(l => l.label).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "Posted",
+              "value": "={{ $json.createdDateText || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "Apply Link",
+              "value": "={{ $json.url || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Combine Both Portals",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "append"
+      }
+    }
+  ],
+  "pinData": {}
+}
