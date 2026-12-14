@@ -1,0 +1,413 @@
+{
+  "name": "Day 6: Rent Finder - Recent Rentals on Telegram",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "connections": {
+    "Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "Parse Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Request": {
+      "main": [
+        [
+          {
+            "node": "Areas Given?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Areas Given?": {
+      "main": [
+        [
+          {
+            "node": "Send Searching Notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Usage Hint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Searching Notice": {
+      "main": [
+        [
+          {
+            "node": "MagicBricks Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Recent & Format": {
+      "main": [
+        [
+          {
+            "node": "Send Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MagicBricks Search": {
+      "main": [
+        [
+          {
+            "node": "99acres Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "99acres Search": {
+      "main": [
+        [
+          {
+            "node": "NoBroker Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NoBroker Search": {
+      "main": [
+        [
+          {
+            "node": "Housing.com Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Housing.com Search": {
+      "main": [
+        [
+          {
+            "node": "Keep Recent & Format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "8722f2fd-25ff-4067-a92d-07efca109e0d",
+      "name": "Telegram Message",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        304
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $input.first().json.message || {};\nconst chatId = msg.chat ? msg.chat.id : null;\nlet text = (msg.text || '').trim().replace(/^\\/\\w+(@\\w+)?/, ' ').trim();\n\nconst num = (n, k) => {\n  let v = parseFloat(String(n).replace(/,/g, ''));\n  if (k) v = v * 1000;\n  return Math.round(v);\n};\nconst inr = n => String(n).replace(/(\\d)(?=(\\d\\d)+\\d$)/g, '$1,');\n\nlet bhk = null;\nconst bhkMatch = text.match(/(\\d)\\s*-?\\s*bhk/i);\nif (bhkMatch) {\n  bhk = parseInt(bhkMatch[1], 10);\n  text = text.replace(bhkMatch[0], ' ');\n}\n\nlet minRent = null;\nlet maxRent = null;\nconst RANGE = /(?:rs\\.?|₹)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?\\s*(?:-|to)\\s*(?:rs\\.?|₹)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?/i;\nconst UNDER = /(?:under|below|max|upto|up to|within|budget|less than|<)\\s*(?:rs\\.?|₹)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?/i;\nconst PLAIN = /(?:rs\\.?|₹)\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?|(\\d+(?:\\.\\d+)?)\\s*k\\b|\\b(\\d{4,6})\\b/i;\n\nconst range = text.match(RANGE);\nif (range) {\n  minRent = num(range[1], range[2]);\n  maxRent = num(range[3], range[4]);\n  text = text.replace(range[0], ' ');\n} else {\n  const under = text.match(UNDER);\n  if (under) {\n    maxRent = num(under[1], under[2]);\n    text = text.replace(under[0], ' ');\n  } else {\n    const plain = text.match(PLAIN);\n    if (plain) {\n      if (plain[1]) maxRent = num(plain[1], plain[2]);\n      else if (plain[3]) maxRent = num(plain[3], true);\n      else maxRent = num(plain[4], false);\n      text = text.replace(plain[0], ' ');\n    }\n  }\n}\nif (maxRent !== null && maxRent < 1000) maxRent = null;\nif (minRent !== null && minRent < 1000) minRent = null;\nif (minRent && maxRent && minRent > maxRent) { const t = minRent; minRent = maxRent; maxRent = t; }\n\ntext = text.replace(/\\b(under|below|max|upto|up to|within|budget|rent|rs|per month|pm)\\b\\.?/gi, ' ');\n\nconst DEFAULT_CITY = 'Chennai';\nlet city = DEFAULT_CITY;\nlet areasPart = text;\nif (text.includes(':')) {\n  const parts = text.split(':');\n  const c = parts[0].replace(/[,\\s]+/g, ' ').trim();\n  if (c) city = c.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');\n  areasPart = parts.slice(1).join(':');\n}\n\nconst localities = areasPart\n  .split(/[,\\n;]/)\n  .map(s => s.replace(/\\s+/g, ' ').replace(/^(in|at|near)\\s+/i, '').trim())\n  .filter(s => s.length > 1)\n  .slice(0, 6);\n\nconst filters = [];\nif (bhk) filters.push(bhk + ' BHK');\nif (minRent && maxRent) filters.push('Rs ' + inr(minRent) + ' - ' + inr(maxRent));\nelse if (maxRent) filters.push('up to Rs ' + inr(maxRent));\nconst summary = localities.join(', ') + ' (' + city + ')' + (filters.length ? ' | ' + filters.join(' | ') : '');\n\nreturn [{ json: { chatId, city, localities, count: localities.length, bhk, minRent, maxRent, summary } }];"
+      },
+      "id": "30125fcb-5384-43bf-ac1f-e4afe6937b83",
+      "name": "Parse Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.count }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3e04b00c-ac39-4f2b-a178-5943efd8ff12",
+      "name": "Areas Given?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "=Searching MagicBricks, 99acres, NoBroker and Housing.com for:\n{{ $json.summary }}\n\nThis takes about 3-8 minutes.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "61c5e96e-dfe1-4da0-8c5c-61dac77840ec",
+      "name": "Send Searching Notice",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        208
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/parsebird~magicbricks-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ searchMode: \"rent\", city: $(\"Parse Request\").first().json.city, localities: $(\"Parse Request\").first().json.localities, bhk: $(\"Parse Request\").first().json.bhk ? [$(\"Parse Request\").first().json.bhk] : [], maxResults: 30, availability: \"any\", propertyType: [], furnishing: [], tenantType: [], proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: [\"RESIDENTIAL\"], apifyProxyCountry: \"IN\" } }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "54d2caeb-3dcd-4cb1-8605-a7602013e5b9",
+      "name": "MagicBricks Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        208
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Apify API (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Parse Request').first().json;\nconst chatId = req.chatId;\nconst DAYS = 7;\nconst PER_AREA = 6;\nconst cutoff = Date.now() - DAYS * 24 * 60 * 60 * 1000;\n\nconst SOURCES = [\n  { label: 'MagicBricks', node: 'MagicBricks Search', domain: 'magicbricks.com' },\n  { label: '99acres', node: '99acres Search', domain: '99acres.com' },\n  { label: 'NoBroker', node: 'NoBroker Search', domain: 'nobroker.in' },\n  { label: 'Housing.com', node: 'Housing.com Search', domain: 'housing.com' }\n];\n\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst inr = n => String(Math.round(n)).replace(/(\\d)(?=(\\d\\d)+\\d$)/g, '$1,');\nconst squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');\nconst parsePrice = v => {\n  if (typeof v === 'number') return v;\n  if (!v) return null;\n  const m = String(v).toLowerCase().replace(/,/g, '').match(/(\\d+(?:\\.\\d+)?)\\s*(lac|lakh|l|k|cr)?/);\n  if (!m) return null;\n  let n = parseFloat(m[1]);\n  const u = m[2];\n  if (u === 'k') n *= 1e3;\n  else if (u && u[0] === 'l') n *= 1e5;\n  else if (u === 'cr') n *= 1e7;\n  return Math.round(n);\n};\nconst isDateOnly = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(s || ''));\nconst parseDate = s => {\n  if (!s) return NaN;\n  return isDateOnly(s) ? new Date(s + 'T00:00:00+05:30').getTime() : new Date(s).getTime();\n};\nconst MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];\nconst fmtDate = (raw, t) => {\n  const d = new Date(t + 330 * 60 * 1000);\n  const day = d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()];\n  if (isDateOnly(raw)) return day;\n  let h = d.getUTCHours();\n  const ampm = h >= 12 ? 'PM' : 'AM';\n  h = h % 12 || 12;\n  return day + ', ' + h + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' ' + ampm;\n};\nconst wanted = req.localities.map(a => ({ name: a, key: squash(a) }));\nconst matchArea = text => {\n  const t = squash(text);\n  const w = wanted.find(a => a.key && t.includes(a.key));\n  return w ? w.name : null;\n};\n\nconst status = [];\nconst rows = [];\nlet failedCount = 0;\nfor (const src of SOURCES) {\n  let items;\n  try {\n    items = $(src.node).all().map(i => i.json || {});\n  } catch (e) {\n    status.push(src.label + ' skipped');\n    continue;\n  }\n  const err = items.find(j => j.error);\n  const mine = items.filter(j => String(j.url || j.listing_url || '').includes(src.domain) && j._type !== 'summary');\n  if (mine.length === 0 && err) {\n    failedCount++;\n    status.push(src.label + ' failed');\n    continue;\n  }\n  status.push(src.label + ' ' + mine.length);\n  for (const j of mine) {\n    const locText = [j.locality, j.address, j.title].filter(Boolean).join(' ');\n    const area = matchArea(locText) || (src.label === 'Housing.com' ? null : (j.locality || null));\n    if (!area) continue;\n    let price = null;\n    if (j.price_inr != null) price = Number(j.price_inr);\n    else if (typeof j.price === 'number') price = j.price;\n    else price = parsePrice(j.price_display || j.price_text || j.price);\n    let bhk = j.bhk != null ? Number(j.bhk) : NaN;\n    if (isNaN(bhk)) {\n      const m = String(j.title || '').match(/(\\d(?:\\.5)?)\\s*bhk/i);\n      if (m) bhk = parseFloat(m[1]);\n    }\n    rows.push({ source: src.label, title: j.title || 'Rental listing', bhk, price, furnishing: j.furnishing || '', area, raw: j.posted_at || j.posted_on, url: String(j.url || j.listing_url) });\n  }\n}\n\nif (rows.length === 0 && failedCount === SOURCES.length) {\n  return [{ json: { chatId, text: 'Sorry, the search failed on all 4 sites. Please try again in a few minutes.' } }];\n}\n\nconst seen = new Set();\nconst recent = rows.filter(r => {\n  r.t = parseDate(r.raw);\n  if (isNaN(r.t) || r.t < cutoff) return false;\n  if (req.bhk && Math.floor(r.bhk) !== Number(req.bhk)) return false;\n  if (req.maxRent && (r.price == null || r.price > req.maxRent)) return false;\n  if (req.minRent && (r.price == null || r.price < req.minRent)) return false;\n  const key = r.url.split('?')[0];\n  if (seen.has(key)) return false;\n  seen.add(key);\n  return true;\n}).sort((a, b) => b.t - a.t);\n\nconst header = '<b>Recent rentals (last ' + DAYS + ' days)</b>\\n' + esc(req.summary) + '\\n<i>Checked: ' + esc(status.join(' · ')) + '</i>\\n\\n';\n\nif (recent.length === 0) {\n  return [{ json: { chatId, text: header + 'No listings matched your areas, BHK and rent in the last ' + DAYS + ' days.' } }];\n}\n\nconst order = wanted.map(w => w.name);\nconst groups = {};\nfor (const r of recent) {\n  if (!groups[r.area]) groups[r.area] = [];\n  groups[r.area].push(r);\n}\nconst areaNames = Object.keys(groups).sort((a, b) => {\n  const ia = order.indexOf(a);\n  const ib = order.indexOf(b);\n  return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);\n});\n\nconst blocks = areaNames.map(area => {\n  const list = groups[area];\n  let block = '<b>' + esc(area) + '</b> (' + list.length + ' found)\\n';\n  list.slice(0, PER_AREA).forEach((r, i) => {\n    const parts = [];\n    if (r.price) parts.push('Rs ' + inr(r.price) + '/month');\n    if (!isNaN(r.bhk)) parts.push(r.bhk + ' BHK');\n    if (r.furnishing) parts.push(esc(r.furnishing));\n    block += (i + 1) + '. ' + esc(r.title) + '\\n'\n      + '   ' + parts.join(' · ') + '\\n'\n      + '   Posted ' + fmtDate(r.raw, r.t) + ' · ' + r.source + '\\n'\n      + '   ' + esc(r.url) + '\\n';\n  });\n  return block;\n});\n\nconst messages = [];\nlet current = header;\nfor (const b of blocks) {\n  if ((current + b).length > 3500) { messages.push(current); current = ''; }\n  current += b + '\\n';\n}\nif (current.trim()) messages.push(current);\n\nreturn messages.map(text => ({ json: { chatId, text } }));"
+      },
+      "id": "5e95f884-a7c8-481e-9920-27134cc0f506",
+      "name": "Keep Recent & Format",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        208
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "5ac75994-afde-4154-a262-bfdfc6f300cd",
+      "name": "Send Results",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        208
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "Send the areas you want, separated by commas. You can add BHK and rent too.\n\nExamples:\n/rent West Mambalam, Vadapalani, Ashok Nagar\n/rent 2BHK under 25000 West Mambalam, Vadapalani\n/rent 1BHK 12k-18k Velachery, Adyar\n/rent Bangalore: Koramangala, HSR Layout 2BHK under 30k\n\nDefault city is Chennai. For another city, write the city name and a colon first.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d2e28c78-c6a9-4b38-8d47-679e374e7a7c",
+      "name": "Send Usage Hint",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        480
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Rent Finder Bot\nExamples:\n`/rent 2BHK under 25000 West Mambalam, Vadapalani, Ashok Nagar`\n`/rent Bangalore: Koramangala, HSR Layout 2BHK 20k-30k`\n\nSearches MagicBricks, 99acres, NoBroker, Housing.com. Keeps last 7 days (DAYS in **Keep Recent & Format**). Default city in **Parse Request**. Disable any site node to save credit.",
+        "height": 200,
+        "width": 520,
+        "color": 4
+      },
+      "id": "37310684-d9c6-4d77-82cd-76bd4ebbd093",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "567494a3-f9b9-4260-88dc-351721ef7f8e",
+      "name": "99acres Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        208
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ searchMode: \"rent\", city: $(\"Parse Request\").first().json.city, localities: $(\"Parse Request\").first().json.localities, bhk: $(\"Parse Request\").first().json.bhk ? [$(\"Parse Request\").first().json.bhk] : [], minPrice: $(\"Parse Request\").first().json.minRent || undefined, maxPrice: $(\"Parse Request\").first().json.maxRent || undefined, maxResults: 30, proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: [\"RESIDENTIAL\"], apifyProxyCountry: \"IN\" } }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 300000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://api.apify.com/v2/acts/thirdwatch~acres99-scraper/run-sync-get-dataset-items"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Apify API (Header Auth)"
+        }
+      }
+    },
+    {
+      "id": "c48a5c5b-67c3-48b2-9249-1f787c3f60d3",
+      "name": "NoBroker Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        208
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ searchMode: \"rent\", city: $(\"Parse Request\").first().json.city, localities: $(\"Parse Request\").first().json.localities, bhk: $(\"Parse Request\").first().json.bhk ? [String($(\"Parse Request\").first().json.bhk)] : [], minPrice: $(\"Parse Request\").first().json.minRent || undefined, maxPrice: $(\"Parse Request\").first().json.maxRent || undefined, maxResults: 30, proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: [\"RESIDENTIAL\"], apifyProxyCountry: \"IN\" } }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 300000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://api.apify.com/v2/acts/parsebird~nobroker-scraper/run-sync-get-dataset-items"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Apify API (Header Auth)"
+        }
+      }
+    },
+    {
+      "id": "7a908e89-7c39-4db8-8e5f-d13c76152a9e",
+      "name": "Housing.com Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        208
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ city: $(\"Parse Request\").first().json.city, listingType: \"rent\", maxResults: 100, allowResidentialFallback: true, proxyConfiguration: { useApifyProxy: true } }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 300000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://api.apify.com/v2/acts/themineworks~housing-com-scraper/run-sync-get-dataset-items"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Apify API (Header Auth)"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
