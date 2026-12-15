@@ -1,0 +1,695 @@
+{
+  "name": "Business Card to CRM with Telegram and AI",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "card-to-crm-telegram",
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Is it a photo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.message.photo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3",
+      "name": "Reply: Reading Card",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        200
+      ],
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
+        "text": "Got it. Reading the card now...",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "4",
+      "name": "Download Card Photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        200
+      ],
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Telegram Trigger').item.json.message.photo.at(-1).file_id }}",
+        "additionalFields": {
+          "mimeType": "image/jpeg"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "5",
+      "name": "Read Card with AI",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        200
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4.1-mini"
+        },
+        "text": "You read business cards (visiting cards). Extract the details from this image and reply with ONLY a JSON object, no other text, using exactly these keys:\n{\"is_business_card\": true or false, \"name\": \"\", \"designation\": \"\", \"company\": \"\", \"phone\": \"\", \"email\": \"\", \"website\": \"\", \"address\": \"\", \"other\": \"\"}\nRules: copy text exactly as printed. If there are several phone numbers, join them with \", \" and keep the country code. \"other\" is for anything useful that does not fit, such as a second email, LinkedIn or GST number. Use \"\" for anything not on the card. If the image is not a business card, set is_business_card to false.",
+        "inputType": "base64",
+        "binaryPropertyName": "data",
+        "options": {
+          "detail": "high",
+          "maxTokens": 600
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "6",
+      "name": "Clean Card Details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const msg = $('Telegram Trigger').first().json.message || {};\nconst raw = $input.first().json || {};\n\n// The OpenAI node can return the answer in different shapes. Find the text that holds the JSON.\nconst findText = v => {\n  if (typeof v === 'string') return v.includes('is_business_card') ? v : '';\n  if (Array.isArray(v)) { for (const x of v) { const t = findText(x); if (t) return t; } return ''; }\n  if (v && typeof v === 'object') { for (const k of Object.keys(v)) { const t = findText(v[k]); if (t) return t; } }\n  return '';\n};\nconst text = findText(raw);\n\nlet card = {};\nconst match = text.match(/\\{[\\s\\S]*\\}/);\ntry { card = JSON.parse(match ? match[0] : text); } catch (e) { card = {}; }\n\nconst clean = v => (v == null ? '' : String(v)).replace(/\\s+/g, ' ').trim();\nconst name = clean(card.name);\nlet email = clean(card.email).toLowerCase().replace(/^mailto:/, '').split(/[\\s,;]+/)[0] || '';\nif (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) email = '';\nconst phone = clean(card.phone);\nconst firstName = name.replace(/^(dr|mr|mrs|ms|er|prof)\\.?\\s+/i, '').split(' ')[0] || '';\nconst isCard = card.is_business_card !== false && Boolean(name || email || phone);\n\nreturn [{ json: {\n  chatId: msg.chat ? msg.chat.id : null,\n  savedAt: $now.setZone('Asia/Kolkata').toFormat('dd-LLL-yyyy hh:mm a'),\n  name,\n  firstName,\n  designation: clean(card.designation),\n  company: clean(card.company),\n  phone,\n  email,\n  website: clean(card.website),\n  address: clean(card.address),\n  other: clean(card.other),\n  note: clean(msg.caption),\n  isCard\n} }];\n"
+      }
+    },
+    {
+      "id": "7",
+      "name": "Your Business Details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "businessName",
+              "value": "Sarven Consulting Solutions",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "yourName",
+              "value": "Your Name",
+              "type": "string"
+            },
+            {
+              "id": "b3",
+              "name": "yourPhone",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b4",
+              "name": "sendFollowUpEmail",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8",
+      "name": "Is it a business card?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.isCard }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9",
+      "name": "Save Contact to CRM Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        100
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Business Card CRM"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Contacts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Saved At": "={{ $json.savedAt }}",
+            "Name": "={{ $json.name }}",
+            "Designation": "={{ $json.designation }}",
+            "Company": "={{ $json.company }}",
+            "Phone": "={{ $json.phone ? \"'\" + $json.phone : '' }}",
+            "Email": "={{ $json.email }}",
+            "Website": "={{ $json.website }}",
+            "Address": "={{ $json.address }}",
+            "Met At / Notes": "={{ $json.note }}",
+            "Other Details": "={{ $json.other }}",
+            "Follow-up Email": "={{ !$json.email ? 'No email on card' : ($json.sendFollowUpEmail ? 'Sent ' + $json.savedAt : 'Not sent') }}",
+            "Status": "New"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Saved At",
+              "displayName": "Saved At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Designation",
+              "displayName": "Designation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Met At / Notes",
+              "displayName": "Met At / Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Other Details",
+              "displayName": "Other Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Follow-up Email",
+              "displayName": "Follow-up Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "10",
+      "name": "Send follow-up email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c3",
+              "leftValue": "={{ $('Your Business Details').item.json.sendFollowUpEmail }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c4",
+              "leftValue": "={{ $('Your Business Details').item.json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "11",
+      "name": "Nice-to-Meet-You Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        0
+      ],
+      "webhookId": "card-to-crm-gmail",
+      "parameters": {
+        "sendTo": "={{ $('Your Business Details').item.json.email }}",
+        "subject": "={{ $('Your Business Details').item.json.firstName ? 'Great meeting you, ' + $('Your Business Details').item.json.firstName : 'Great meeting you' }}",
+        "emailType": "html",
+        "message": "={{ (() => { const d = $('Your Business Details').item.json; return '<p>Hi ' + (d.firstName || 'there') + ',</p>' + '<p>It was a pleasure meeting you' + (d.note ? ' at ' + d.note : '') + ', and thank you for sharing your card.</p>' + '<p>I would be glad to stay in touch. If there is ever anything ' + d.businessName + ' can help ' + (d.company || 'you') + ' with, simply reply to this email.</p>' + '<p>Best regards,<br>' + d.yourName + '<br>' + d.businessName + (d.yourPhone ? '<br>' + d.yourPhone : '') + '</p>'; })() }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Your Business Details').item.json.yourName }}"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "12",
+      "name": "Reply: Saved to CRM",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2464,
+        100
+      ],
+      "parameters": {
+        "chatId": "={{ $('Your Business Details').item.json.chatId }}",
+        "text": "={{ (() => { const d = $('Your Business Details').item.json; const e = s => String(s || '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const mail = !d.email ? 'not sent (no email on the card)' : (d.sendFollowUpEmail ? 'sent to ' + e(d.email) : 'turned off'); return '<b>Saved to your CRM</b>\\n\\n' + '<b>Name:</b> ' + e(d.name) + '\\n' + '<b>Designation:</b> ' + e(d.designation) + '\\n' + '<b>Company:</b> ' + e(d.company) + '\\n' + '<b>Phone:</b> ' + e(d.phone) + '\\n' + '<b>Email:</b> ' + e(d.email) + '\\n' + '<b>Website:</b> ' + e(d.website) + '\\n' + '<b>Address:</b> ' + e(d.address) + (d.note ? '\\n<b>Met at:</b> ' + e(d.note) : '') + '\\n\\n' + 'Follow-up email: ' + mail; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "13",
+      "name": "Reply: Could Not Read Card",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        320
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "Sorry, I could not read a business card in that photo. Please send a clear, well-lit photo of the front of the card, taken straight on.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "14",
+      "name": "Reply: How to Use",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        420
+      ],
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
+        "text": "Send me a photo of a visiting card and I will save the contact to your CRM sheet and send them a nice-to-meet-you email.\n\nTip: add a caption with where you met, for example \"Chennai Startup Meetup\", and I will mention it in the email.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "15",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -120
+      ],
+      "parameters": {
+        "content": "## Business Card to CRM\nSend a photo of a visiting card to your Telegram bot. AI reads it, saves the contact to Google Sheets, emails them, and replies with what was saved.\n\n**Setup:** connect your Telegram bot, OpenAI, Google Sheets and Gmail credentials, pick your sheet, then edit only **Your Business Details**.\n\nTip: a photo caption (e.g. the event name) is saved as \"Met at\" and used in the email.",
+        "height": 300,
+        "width": 420,
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is it a photo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a photo?": {
+      "main": [
+        [
+          {
+            "node": "Reply: Reading Card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: How to Use",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Reading Card": {
+      "main": [
+        [
+          {
+            "node": "Download Card Photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Card Photo": {
+      "main": [
+        [
+          {
+            "node": "Read Card with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Card with AI": {
+      "main": [
+        [
+          {
+            "node": "Clean Card Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Card Details": {
+      "main": [
+        [
+          {
+            "node": "Your Business Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your Business Details": {
+      "main": [
+        [
+          {
+            "node": "Is it a business card?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a business card?": {
+      "main": [
+        [
+          {
+            "node": "Save Contact to CRM Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Could Not Read Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Contact to CRM Sheet": {
+      "main": [
+        [
+          {
+            "node": "Send follow-up email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send follow-up email?": {
+      "main": [
+        [
+          {
+            "node": "Nice-to-Meet-You Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Saved to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nice-to-Meet-You Email": {
+      "main": [
+        [
+          {
+            "node": "Reply: Saved to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
