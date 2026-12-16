@@ -1,0 +1,894 @@
+{
+  "name": "Invoice to Accounts with Manager Approval (Gmail + AI + Telegram + Google Sheets)",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "New Invoice Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        224
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "authentication": "oAuth2",
+        "event": "messageReceived",
+        "simple": false,
+        "filters": {
+          "q": "has:attachment filename:pdf (invoice OR bill) -subject:\"Approved for payment\"",
+          "readStatus": "unread"
+        },
+        "options": {
+          "downloadAttachments": true,
+          "dataPropertyAttachmentsPrefixName": "attachment_"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Your Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        224
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "managerTelegramChatId",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "accountsTeamEmail",
+              "value": "accounts@yourcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "companyName",
+              "value": "Your Company",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "approvalWaitHours",
+              "value": 48,
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "3",
+      "name": "Keep PDF Invoices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        224
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = [];\nfor (const item of $('New Invoice Email').all()) {\n  const bin = item.binary || {};\n  const key = Object.keys(bin).find(k => String(bin[k].mimeType || '').includes('pdf') || String(bin[k].fileName || '').toLowerCase().endsWith('.pdf'));\n  if (!key) continue;\n  const j = item.json;\n  const sender = (j.from && j.from.value && j.from.value[0]) || {};\n  out.push({\n    json: {\n      messageId: j.id,\n      subject: j.subject || '',\n      fromName: sender.name || '',\n      fromEmail: sender.address || '',\n      emailBody: String(j.text || '').slice(0, 3000),\n      fileName: bin[key].fileName || 'invoice.pdf'\n    },\n    binary: { invoice: bin[key] }\n  });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "4",
+      "name": "One Invoice at a Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        224
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "5",
+      "name": "Read PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        112
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "invoice",
+        "options": {
+          "joinPages": true,
+          "maxPages": 5
+        }
+      }
+    },
+    {
+      "id": "6",
+      "name": "AI Reads Invoice",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        112
+      ],
+      "parameters": {
+        "text": "=Email subject: {{ $('One Invoice at a Time').first().json.subject }}\nEmail from: {{ $('One Invoice at a Time').first().json.fromName }} <{{ $('One Invoice at a Time').first().json.fromEmail }}>\nEmail body:\n{{ $('One Invoice at a Time').first().json.emailBody }}\n\nInvoice PDF text:\n{{ ($json.text || '').slice(0, 12000) }}",
+        "schemaType": "fromAttributes",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "vendor_name",
+              "type": "string",
+              "description": "Company or person who issued the invoice (the seller, not the buyer)",
+              "required": true
+            },
+            {
+              "name": "vendor_email",
+              "type": "string",
+              "description": "Vendor email address if shown, else empty string"
+            },
+            {
+              "name": "invoice_number",
+              "type": "string",
+              "description": "Invoice or bill number exactly as printed"
+            },
+            {
+              "name": "invoice_date",
+              "type": "string",
+              "description": "Invoice date in YYYY-MM-DD format"
+            },
+            {
+              "name": "due_date",
+              "type": "string",
+              "description": "Payment due date in YYYY-MM-DD format. If only payment terms are given (e.g. Net 15), calculate it from the invoice date. Empty string if unknown."
+            },
+            {
+              "name": "amount",
+              "type": "number",
+              "description": "Total amount payable including tax, as a plain number without commas or symbols"
+            },
+            {
+              "name": "currency",
+              "type": "string",
+              "description": "ISO currency code such as INR or USD. Use INR if the rupee symbol or Rs is used."
+            },
+            {
+              "name": "tax_amount",
+              "type": "number",
+              "description": "Total tax (GST/VAT) as a plain number, 0 if none"
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "description": "One short line on what the invoice is for, max 12 words"
+            }
+          ]
+        },
+        "options": {
+          "systemPromptTemplate": "You are an accounts payable assistant. Read the email and the invoice text and extract the requested fields. Only use information that is present. If a field is missing, return an empty string for text or 0 for numbers."
+        }
+      }
+    },
+    {
+      "id": "7",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1200,
+        336
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "8",
+      "name": "Read Invoice Register",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1472,
+        112
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Invoice Register"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Invoices"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "9",
+      "name": "Check For Duplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        112
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inv = $('AI Reads Invoice').first().json.output || {};\nconst mail = $('One Invoice at a Time').first().json;\nconst norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');\nconst num = v => Number(String(v || '0').replace(/[^0-9.]/g, '')) || 0;\nconst rows = $input.all().map(i => i.json).filter(r => r && r['Vendor']);\nconst vendor = norm(inv.vendor_name);\nconst invNo = norm(inv.invoice_number);\nconst amount = num(inv.amount);\nlet match = null;\nlet reason = '';\nfor (const r of rows) {\n  if (String(r['Status'] || '').startsWith('Duplicate')) continue;\n  const sameVendor = vendor && norm(r['Vendor']) === vendor;\n  if (mail.messageId && r['Message ID'] === mail.messageId) { match = r; reason = 'This email was already processed'; break; }\n  if (sameVendor && invNo && norm(r['Invoice Number']) === invNo) { match = r; reason = 'Same vendor and same invoice number'; break; }\n  if (sameVendor && amount > 0 && num(r['Amount']) === amount && String(r['Invoice Date'] || '') === String(inv.invoice_date || '')) { match = r; reason = 'Same vendor, amount and invoice date'; break; }\n}\nconst currency = inv.currency || 'INR';\nreturn [{ json: {\n  isDuplicate: !!match,\n  duplicateReason: reason,\n  duplicateOf: match ? (match['Invoice Number'] + ', logged ' + match['Received At'] + ' as ' + match['Status']) : '',\n  vendor: inv.vendor_name || mail.fromName || 'Unknown vendor',\n  vendorEmail: inv.vendor_email || mail.fromEmail,\n  invoiceNumber: inv.invoice_number || '',\n  invoiceDate: inv.invoice_date || '',\n  dueDate: inv.due_date || '',\n  amount: amount,\n  amountText: amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),\n  currency: currency,\n  taxAmount: num(inv.tax_amount),\n  description: inv.description || '',\n  subject: mail.subject,\n  messageId: mail.messageId,\n  receivedAt: $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm')\n} }];"
+      }
+    },
+    {
+      "id": "10",
+      "name": "Is It a Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        112
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isDuplicate }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "11",
+      "name": "Alert Manager: Duplicate Blocked",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2144,
+        16
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Your Settings').first().json.managerTelegramChatId }}",
+        "text": "=Duplicate invoice blocked\n\nVendor: {{ $json.vendor }}\nInvoice no: {{ $json.invoiceNumber }}\nAmount: {{ $json.currency }} {{ $json.amountText }}\nReason: {{ $json.duplicateReason }}\nAlready in register: {{ $json.duplicateOf }}\n\nIt was not sent for approval or payment.",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "12",
+      "name": "Ask Manager to Approve",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2144,
+        208
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Your Settings').first().json.managerTelegramChatId }}",
+        "message": "=New invoice needs your approval\n\nVendor: {{ $json.vendor }}\nInvoice no: {{ $json.invoiceNumber }}\nAmount: {{ $json.currency }} {{ $json.amountText }}\nInvoice date: {{ $json.invoiceDate }}\nDue date: {{ $json.dueDate || 'Not stated' }}\nFor: {{ $json.description }}\nFrom: {{ $json.vendorEmail }}\n\nDuplicate check: passed",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "appendAttribution": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 48,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "13",
+      "name": "Build Register Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2368,
+        112
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "Received At",
+              "value": "={{ $('Check For Duplicate').first().json.receivedAt }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "Vendor",
+              "value": "={{ $('Check For Duplicate').first().json.vendor }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "Vendor Email",
+              "value": "={{ $('Check For Duplicate').first().json.vendorEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "Invoice Number",
+              "value": "={{ $('Check For Duplicate').first().json.invoiceNumber }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "Invoice Date",
+              "value": "={{ $('Check For Duplicate').first().json.invoiceDate }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "Due Date",
+              "value": "={{ $('Check For Duplicate').first().json.dueDate }}",
+              "type": "string"
+            },
+            {
+              "id": "r7",
+              "name": "Amount",
+              "value": "={{ $('Check For Duplicate').first().json.amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r8",
+              "name": "Currency",
+              "value": "={{ $('Check For Duplicate').first().json.currency }}",
+              "type": "string"
+            },
+            {
+              "id": "r9",
+              "name": "Tax Amount",
+              "value": "={{ $('Check For Duplicate').first().json.taxAmount }}",
+              "type": "number"
+            },
+            {
+              "id": "r10",
+              "name": "Description",
+              "value": "={{ $('Check For Duplicate').first().json.description }}",
+              "type": "string"
+            },
+            {
+              "id": "r11",
+              "name": "Status",
+              "value": "={{ $('Check For Duplicate').first().json.isDuplicate ? 'Duplicate - blocked' : ($json.data && $json.data.approved === true ? 'Approved' : 'Rejected') }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "Decided At",
+              "value": "={{ $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            },
+            {
+              "id": "r13",
+              "name": "Duplicate Of",
+              "value": "={{ $('Check For Duplicate').first().json.duplicateOf }}",
+              "type": "string"
+            },
+            {
+              "id": "r14",
+              "name": "Email Subject",
+              "value": "={{ $('Check For Duplicate').first().json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "r15",
+              "name": "Message ID",
+              "value": "={{ $('Check For Duplicate').first().json.messageId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "14",
+      "name": "Log in Invoice Register",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2592,
+        112
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Invoice Register"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "15",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2816,
+        112
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Register Row').first().json.Status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Approved"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "16",
+      "name": "Attach Invoice PDF",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3040,
+        32
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Check For Duplicate').first().json, binary: $('One Invoice at a Time').first().binary }];"
+      }
+    },
+    {
+      "id": "17",
+      "name": "Send to Accounts Team",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3264,
+        32
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "authentication": "oAuth2",
+        "sendTo": "={{ $('Your Settings').first().json.accountsTeamEmail }}",
+        "subject": "=Approved for payment: {{ $json.vendor }} {{ $json.invoiceNumber }} ({{ $json.currency }} {{ $json.amountText }})",
+        "emailType": "html",
+        "message": "=<p>Hello Accounts team,</p><p>The invoice below was approved by the manager. Please schedule the payment before the due date. The PDF is attached.</p><table cellpadding=\"6\" style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px\"><tr><td><b>Vendor</b></td><td>{{ $json.vendor }}</td></tr><tr><td><b>Invoice no</b></td><td>{{ $json.invoiceNumber }}</td></tr><tr><td><b>Amount</b></td><td>{{ $json.currency }} {{ $json.amountText }}</td></tr><tr><td><b>Tax</b></td><td>{{ $json.currency }} {{ $json.taxAmount }}</td></tr><tr><td><b>Invoice date</b></td><td>{{ $json.invoiceDate }}</td></tr><tr><td><b>Due date</b></td><td>{{ $json.dueDate || 'Not stated' }}</td></tr><tr><td><b>For</b></td><td>{{ $json.description }}</td></tr><tr><td><b>Vendor email</b></td><td>{{ $json.vendorEmail }}</td></tr></table><p>Logged in the Invoice Register as Approved.</p><p>Regards,<br>{{ $('Your Settings').first().json.companyName }} invoice bot</p>",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "invoice"
+              }
+            ]
+          }
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "18",
+      "name": "Confirm to Manager",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3488,
+        32
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Your Settings').first().json.managerTelegramChatId }}",
+        "text": "=Done. {{ $('Check For Duplicate').first().json.vendor }} invoice {{ $('Check For Duplicate').first().json.invoiceNumber }} is approved, logged in the Invoice Register and sent to the accounts team with the PDF.",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "19",
+      "name": "Mark Email as Handled",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3712,
+        224
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "markAsRead",
+        "authentication": "oAuth2",
+        "messageId": "={{ $('One Invoice at a Time').first().json.messageId }}"
+      },
+      "executeOnce": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "20",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        320
+      ],
+      "parameters": {
+        "content": "## Invoice to Accounts with Approval\n\n1. Watches Gmail for unread emails with a PDF invoice\n2. AI reads vendor, invoice no, amount, tax and due date\n3. Checks the Invoice Register sheet for duplicates\n4. Duplicate: manager gets a Telegram alert, nothing is paid\n5. New: manager approves or rejects in Telegram\n6. Every decision is logged in the sheet\n7. Approved invoices go to the accounts team with the PDF\n\nEdit **Your Settings** for the manager chat id and accounts email.",
+        "width": 420,
+        "height": 300,
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "New Invoice Email": {
+      "main": [
+        [
+          {
+            "node": "Your Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your Settings": {
+      "main": [
+        [
+          {
+            "node": "Keep PDF Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep PDF Invoices": {
+      "main": [
+        [
+          {
+            "node": "One Invoice at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF Text": {
+      "main": [
+        [
+          {
+            "node": "AI Reads Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reads Invoice": {
+      "main": [
+        [
+          {
+            "node": "Read Invoice Register",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Reads Invoice",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Invoice Register": {
+      "main": [
+        [
+          {
+            "node": "Check For Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check For Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Is It a Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is It a Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Alert Manager: Duplicate Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Manager to Approve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Manager: Duplicate Blocked": {
+      "main": [
+        [
+          {
+            "node": "Build Register Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Register Row": {
+      "main": [
+        [
+          {
+            "node": "Log in Invoice Register",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Manager to Approve": {
+      "main": [
+        [
+          {
+            "node": "Build Register Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Invoice at a Time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Read PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log in Invoice Register": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Attach Invoice PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Email as Handled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Invoice PDF": {
+      "main": [
+        [
+          {
+            "node": "Send to Accounts Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Accounts Team": {
+      "main": [
+        [
+          {
+            "node": "Confirm to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm to Manager": {
+      "main": [
+        [
+          {
+            "node": "Mark Email as Handled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Email as Handled": {
+      "main": [
+        [
+          {
+            "node": "One Invoice at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
