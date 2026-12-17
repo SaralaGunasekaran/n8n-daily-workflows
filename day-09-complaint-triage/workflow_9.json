@@ -1,0 +1,1040 @@
+{
+  "name": "Day 9: Customer Complaint Auto-Triage with Calming Reply",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "to:support@yourcompany.com",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "id": "1",
+      "name": "New Complaint Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        96
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "companyName",
+              "value": "Your Company",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "managerTelegramChatId",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "slaHoursHigh",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "s4",
+              "name": "slaHoursMedium",
+              "value": 24,
+              "type": "number"
+            },
+            {
+              "id": "s5",
+              "name": "slaHoursLow",
+              "value": 48,
+              "type": "number"
+            },
+            {
+              "id": "s6",
+              "name": "teams",
+              "value": "{\"Delivery\":\"Logistics team\",\"Billing\":\"Accounts team\",\"Refund\":\"Accounts team\",\"Product quality\":\"Quality team\",\"Service\":\"Customer success team\",\"Technical\":\"Tech support team\",\"Other\":\"Customer success team\"}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2",
+      "name": "Your Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        96
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('New Complaint Email').all().map((item, i) => {\n  const j = item.json;\n  const sender = (j.from && j.from.value && j.from.value[0]) || {};\n  const body = String(j.text || j.textPlain || j.snippet || '')\n    .split(/\\n\\s*On .+wrote:\\s*\\n/)[0]\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim()\n    .slice(0, 4000);\n  return { json: {\n    messageId: j.id,\n    threadId: j.threadId,\n    subject: j.subject || '(no subject)',\n    customerName: sender.name || '',\n    customerEmail: sender.address || '',\n    body\n  }, pairedItem: { item: i } };\n});"
+      },
+      "id": "3",
+      "name": "Clean Up Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=Subject: {{ $json.subject }}\nFrom: {{ $json.customerName }} <{{ $json.customerEmail }}>\n\nMessage:\n{{ $json.body }}",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "is_complaint",
+              "type": "boolean",
+              "description": "true if the customer is reporting a problem, complaint, or asking for help with something that went wrong. false for spam, newsletters, thank-you notes or sales offers.",
+              "required": true
+            },
+            {
+              "name": "customer_first_name",
+              "description": "Customer first name from the signature or sender name. Empty string if unknown."
+            },
+            {
+              "name": "category",
+              "description": "Exactly one of: Delivery, Billing, Refund, Product quality, Service, Technical, Other",
+              "required": true
+            },
+            {
+              "name": "urgency",
+              "description": "Exactly one of: High, Medium, Low. High = money lost, safety, legal threat, business stopped, repeat complaint, or a deadline within 24 hours. Medium = clear problem that needs action soon. Low = minor issue or feedback.",
+              "required": true
+            },
+            {
+              "name": "sentiment",
+              "description": "Exactly one of: Angry, Frustrated, Neutral",
+              "required": true
+            },
+            {
+              "name": "summary",
+              "description": "One line, max 15 words, what went wrong",
+              "required": true
+            },
+            {
+              "name": "customer_wants",
+              "description": "What the customer is asking for, max 10 words (e.g. refund, replacement, call back)"
+            },
+            {
+              "name": "order_reference",
+              "description": "Order, invoice or booking number if mentioned, else empty string"
+            }
+          ]
+        },
+        "options": {
+          "systemPromptTemplate": "You are a customer support lead. Read the customer email and triage it. Be accurate and conservative: only mark urgency High when the email shows real business or money impact, a legal or social media threat, a safety issue, or a repeat complaint. Use only the allowed values."
+        }
+      },
+      "id": "4",
+      "name": "AI Triages Complaint",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "5",
+      "name": "Triage Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        448
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.output.is_complaint }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6",
+      "name": "Only Real Complaints",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1072,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "t1",
+              "name": "ticketId",
+              "value": "={{ 'CMP-' + $now.setZone('Asia/Kolkata').toFormat('yyMMdd') + '-' + String($('Clean Up Email').item.json.messageId).slice(-4).toUpperCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "t2",
+              "name": "receivedAt",
+              "value": "={{ $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            },
+            {
+              "id": "t3",
+              "name": "customerName",
+              "value": "={{ $json.output.customer_first_name || $('Clean Up Email').item.json.customerName || 'there' }}",
+              "type": "string"
+            },
+            {
+              "id": "t4",
+              "name": "customerEmail",
+              "value": "={{ $('Clean Up Email').item.json.customerEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "t5",
+              "name": "subject",
+              "value": "={{ $('Clean Up Email').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "t6",
+              "name": "body",
+              "value": "={{ $('Clean Up Email').item.json.body }}",
+              "type": "string"
+            },
+            {
+              "id": "t7",
+              "name": "category",
+              "value": "={{ $json.output.category || \"Other\" }}",
+              "type": "string"
+            },
+            {
+              "id": "t8",
+              "name": "urgency",
+              "value": "={{ $json.output.urgency || \"Medium\" }}",
+              "type": "string"
+            },
+            {
+              "id": "t9",
+              "name": "sentiment",
+              "value": "={{ $json.output.sentiment || \"Neutral\" }}",
+              "type": "string"
+            },
+            {
+              "id": "t10",
+              "name": "summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "t11",
+              "name": "customerWants",
+              "value": "={{ $json.output.customer_wants || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "t12",
+              "name": "orderRef",
+              "value": "={{ $json.output.order_reference || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "t13",
+              "name": "assignedTo",
+              "value": "={{ $('Your Settings').first().json.teams[$json.output.category] || 'Customer success team' }}",
+              "type": "string"
+            },
+            {
+              "id": "t14",
+              "name": "slaHours",
+              "value": "={{ $json.output.urgency === 'High' ? $('Your Settings').first().json.slaHoursHigh : ($json.output.urgency === 'Low' ? $('Your Settings').first().json.slaHoursLow : $('Your Settings').first().json.slaHoursMedium) }}",
+              "type": "number"
+            },
+            {
+              "id": "t15",
+              "name": "messageId",
+              "value": "={{ $('Clean Up Email').item.json.messageId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7",
+      "name": "Create Ticket",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Customer first name: {{ $json.customerName }}\nTicket number: {{ $json.ticketId }}\nCategory: {{ $json.category }}\nSentiment: {{ $json.sentiment }}\nWhat went wrong: {{ $json.summary }}\nWhat they want: {{ $json.customerWants }}\nOrder reference: {{ $json.orderRef }}\nTeam handling it: {{ $json.assignedTo }}\nWe will get back within: {{ $json.slaHours }} hours\nCompany: {{ $('Your Settings').first().json.companyName }}\n\nTheir email:\n{{ $json.body }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You write the first reply to an unhappy customer on behalf of the company's support team. Goal: make the customer feel heard and calm. Rules:\n- Greet them by first name.\n- In the first two sentences, name their specific problem in your own words and apologise sincerely, without excuses or blame.\n- If the sentiment is Angry, acknowledge the frustration directly and take ownership. Keep it warm, never defensive.\n- Say the ticket number, which team now owns it, and that they will hear back within the stated hours.\n- If they asked for something (refund, replacement, call back), say it has been noted for the team. Do NOT promise a refund, compensation, discount or a fix you cannot guarantee.\n- Plain, human language. 90 to 140 words. No bullet points, no subject line, no placeholders like [Name].\n- End with: Warm regards, then a new line with '<Company> Customer Support'.\nReturn only the email body."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "8",
+      "name": "AI Writes Calming Reply",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        880,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {
+          "temperature": 0.5
+        }
+      },
+      "id": "9",
+      "name": "Reply Writer Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        672
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Create Ticket').item.json.messageId }}",
+        "message": "=<div style=\"font-family:Arial,sans-serif;font-size:14px;line-height:1.6\">{{ $json.text.trim().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\\n/g,'<br>') }}<br><br><span style=\"color:#666;font-size:12px\">Ticket {{ $('Create Ticket').item.json.ticketId }}. Please keep this number for reference.</span></div>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Your Settings').first().json.companyName }} Support",
+          "replyToSenderOnly": true
+        }
+      },
+      "id": "10",
+      "name": "Send Calming Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        448
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "Ticket ID",
+              "value": "={{ $('Create Ticket').item.json.ticketId }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "Received At",
+              "value": "={{ $('Create Ticket').item.json.receivedAt }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "Customer Name",
+              "value": "={{ $('Clean Up Email').item.json.customerName || $('Create Ticket').item.json.customerName }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "Customer Email",
+              "value": "={{ $('Create Ticket').item.json.customerEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "Subject",
+              "value": "={{ $('Create Ticket').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "Category",
+              "value": "={{ $('Create Ticket').item.json.category }}",
+              "type": "string"
+            },
+            {
+              "id": "r7",
+              "name": "Urgency",
+              "value": "={{ $('Create Ticket').item.json.urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "r8",
+              "name": "Sentiment",
+              "value": "={{ $('Create Ticket').item.json.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "r9",
+              "name": "Summary",
+              "value": "={{ $('Create Ticket').item.json.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "r10",
+              "name": "Customer Wants",
+              "value": "={{ $('Create Ticket').item.json.customerWants }}",
+              "type": "string"
+            },
+            {
+              "id": "r11",
+              "name": "Order Ref",
+              "value": "={{ $('Create Ticket').item.json.orderRef }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "Assigned To",
+              "value": "={{ $('Create Ticket').item.json.assignedTo }}",
+              "type": "string"
+            },
+            {
+              "id": "r13",
+              "name": "Respond By",
+              "value": "={{ $now.setZone('Asia/Kolkata').plus({ hours: $('Create Ticket').item.json.slaHours }).toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            },
+            {
+              "id": "r14",
+              "name": "Status",
+              "value": "Open",
+              "type": "string"
+            },
+            {
+              "id": "r15",
+              "name": "Apology Sent",
+              "value": "={{ $json.id ? 'Yes' : 'Failed' }}",
+              "type": "string"
+            },
+            {
+              "id": "r16",
+              "name": "Escalated At",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "r17",
+              "name": "Message ID",
+              "value": "={{ $('Create Ticket').item.json.messageId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "11",
+      "name": "Build Tracker Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1312,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Complaint Tracker",
+          "mode": "id",
+          "value": "YOUR_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tickets"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "12",
+      "name": "Log in Complaint Tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1536,
+        352
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Build Tracker Row').item.json['Message ID'] }}"
+      },
+      "id": "13",
+      "name": "Mark Email as Handled",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        256
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Tracker Row').item.json.Urgency }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "High"
+            },
+            {
+              "leftValue": "={{ $('Build Tracker Row').item.json.Sentiment }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Angry"
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "14",
+      "name": "Urgent or Angry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Your Settings').first().json.managerTelegramChatId }}",
+        "text": "=Urgent complaint: {{ $('Build Tracker Row').item.json['Ticket ID'] }}\n\nCustomer: {{ $('Build Tracker Row').item.json['Customer Name'] }} ({{ $('Build Tracker Row').item.json['Customer Email'] }})\nCategory: {{ $('Build Tracker Row').item.json.Category }}\nUrgency: {{ $('Build Tracker Row').item.json.Urgency }}  |  Mood: {{ $('Build Tracker Row').item.json.Sentiment }}\nIssue: {{ $('Build Tracker Row').item.json.Summary }}\nWants: {{ $('Build Tracker Row').item.json['Customer Wants'] || 'Not stated' }}\nOrder ref: {{ $('Build Tracker Row').item.json['Order Ref'] || '-' }}\nAssigned to: {{ $('Build Tracker Row').item.json['Assigned To'] }}\nRespond by: {{ $('Build Tracker Row').item.json['Respond By'] }}\n\nApology email sent: {{ $('Build Tracker Row').item.json['Apology Sent'] }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "15",
+      "name": "Alert Manager on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1984,
+        448
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "16",
+      "name": "Every 30 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "managerTelegramChatId",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "17",
+      "name": "Escalation Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        272,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Complaint Tracker",
+          "mode": "id",
+          "value": "YOUR_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tickets"
+        },
+        "options": {}
+      },
+      "id": "18",
+      "name": "Read Complaint Tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        544
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = DateTime.now().setZone('Asia/Kolkata');\nconst out = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  if (!r['Ticket ID']) continue;\n  if (String(r['Status'] || '').toLowerCase() === 'resolved') continue;\n  if (String(r['Escalated At'] || '').trim()) continue;\n  const due = DateTime.fromFormat(String(r['Respond By'] || ''), 'yyyy-MM-dd HH:mm', { zone: 'Asia/Kolkata' });\n  if (!due.isValid || due > now) continue;\n  const received = DateTime.fromFormat(String(r['Received At'] || ''), 'yyyy-MM-dd HH:mm', { zone: 'Asia/Kolkata' });\n  out.push({ json: {\n    ...r,\n    hoursOpen: received.isValid ? Math.round(now.diff(received, 'hours').hours) : '',\n    hoursLate: Math.max(0, Math.round(now.diff(due, 'hours').hours)),\n    escalatedAt: now.toFormat('yyyy-MM-dd HH:mm')\n  } });\n}\nreturn out;"
+      },
+      "id": "19",
+      "name": "Find Overdue Tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Escalation Settings').first().json.managerTelegramChatId }}",
+        "text": "=ESCALATION: response time missed\n\nTicket: {{ $json['Ticket ID'] }}\nCustomer: {{ $json['Customer Name'] }} ({{ $json['Customer Email'] }})\nIssue: {{ $json.Summary }}\nUrgency: {{ $json.Urgency }}  |  Mood: {{ $json.Sentiment }}\nAssigned to: {{ $json['Assigned To'] }}\nStatus: {{ $json.Status }}\nOpen for: {{ $json.hoursOpen }} hours ({{ $json.hoursLate }} h past the promised time)\n\nPlease follow up today and set Status to Resolved in the Complaint Tracker when done.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "20",
+      "name": "Send Escalation Reminder",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        544
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Complaint Tracker",
+          "mode": "id",
+          "value": "YOUR_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tickets"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Ticket ID": "={{ $('Find Overdue Tickets').item.json['Ticket ID'] }}",
+            "Escalated At": "={{ $('Find Overdue Tickets').item.json.escalatedAt }}"
+          },
+          "matchingColumns": [
+            "Ticket ID"
+          ],
+          "schema": [
+            {
+              "id": "Ticket ID",
+              "displayName": "Ticket ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalated At",
+              "displayName": "Escalated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "21",
+      "name": "Mark as Escalated",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1168,
+        544
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Customer Complaint Auto-Triage\n\n**Real time (every minute):**\n1. Complaint email arrives in the support inbox\n2. AI sets category, urgency and mood\n3. Ticket ID, owner team and reply deadline are set\n4. AI writes a calm, personal apology and replies in the same email thread\n5. Ticket is logged in the Complaint Tracker sheet\n6. High urgency or angry customer: manager gets a Telegram alert\n\n**Every 30 minutes:**\nAny ticket not Resolved after its deadline sends one escalation reminder.\n\nEdit **Your Settings** for company name, Telegram chat id, response hours and teams.",
+        "height": 440,
+        "width": 420,
+        "color": 4
+      },
+      "id": "22",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1152,
+        736
+      ]
+    }
+  ],
+  "connections": {
+    "New Complaint Email": {
+      "main": [
+        [
+          {
+            "node": "Your Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your Settings": {
+      "main": [
+        [
+          {
+            "node": "Clean Up Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Up Email": {
+      "main": [
+        [
+          {
+            "node": "AI Triages Complaint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Triages Complaint": {
+      "main": [
+        [
+          {
+            "node": "Only Real Complaints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Triage Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Triages Complaint",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Real Complaints": {
+      "main": [
+        [
+          {
+            "node": "Create Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Ticket": {
+      "main": [
+        [
+          {
+            "node": "AI Writes Calming Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Writes Calming Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Calming Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply Writer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Writes Calming Reply",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Calming Reply": {
+      "main": [
+        [
+          {
+            "node": "Build Tracker Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Tracker Row": {
+      "main": [
+        [
+          {
+            "node": "Log in Complaint Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log in Complaint Tracker": {
+      "main": [
+        [
+          {
+            "node": "Mark Email as Handled",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Urgent or Angry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent or Angry?": {
+      "main": [
+        [
+          {
+            "node": "Alert Manager on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 30 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Escalation Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalation Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Complaint Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Complaint Tracker": {
+      "main": [
+        [
+          {
+            "node": "Find Overdue Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Overdue Tickets": {
+      "main": [
+        [
+          {
+            "node": "Send Escalation Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Escalation Reminder": {
+      "main": [
+        [
+          {
+            "node": "Mark as Escalated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "pinData": {}
+}
