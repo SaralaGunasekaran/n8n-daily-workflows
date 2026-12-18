@@ -1,0 +1,1104 @@
+{
+  "name": "Day 10: Recruitment 2 - Interview Booking (free slots)",
+  "nodes": [
+    {
+      "id": "69852865-86e8-4bfe-a939-e3739cf8e1b6",
+      "name": "Interview Booking Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {
+        "formTitle": "Book your interview",
+        "formDescription": "Pick a date that suits you. On the next page you will see only the time slots when the interviewer is free. The interview is a 45 minute Google Meet call.",
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "candidate_id"
+            },
+            {
+              "fieldLabel": "Interview date",
+              "fieldName": "interview_date",
+              "fieldType": "date",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "interview-booking",
+          "appendAttribution": false,
+          "buttonLabel": "Show free slots"
+        }
+      },
+      "webhookId": "bc09a8dc-974b-4f85-a5a3-5d11a3fb884e"
+    },
+    {
+      "id": "66721e67-b924-4e43-808d-d1cd08d3df1f",
+      "name": "Booking Details and Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "candidate_id",
+              "value": "={{ ($json.candidate_id ?? \"\").trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "interview_date",
+              "value": "={{ $json.interview_date ?? $json[\"Interview date\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "b3",
+              "name": "slot_times",
+              "value": "10:00 AM, 11:30 AM, 2:00 PM, 3:30 PM, 5:00 PM",
+              "type": "string"
+            },
+            {
+              "id": "b4",
+              "name": "interview_minutes",
+              "value": 45,
+              "type": "number"
+            },
+            {
+              "id": "b5",
+              "name": "min_notice_hours",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "b6",
+              "name": "round_calendars",
+              "value": "{\"1\": \"interviewer@yourcompany.com\", \"2\": \"interviewer@yourcompany.com\", \"3\": \"interviewer@yourcompany.com\"}",
+              "type": "string"
+            },
+            {
+              "id": "b7",
+              "name": "default_calendar",
+              "value": "interviewer@yourcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "b8",
+              "name": "booking_form_url",
+              "value": "https://YOUR-N8N-DOMAIN/form/interview-booking",
+              "type": "string"
+            },
+            {
+              "id": "b9",
+              "name": "hr_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "b10",
+              "name": "company_name",
+              "value": "Your Company",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3936d271-236b-49c0-bb8a-8f3d8313b622",
+      "name": "Find Candidate",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Recruitment Pipeline"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Candidates"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Candidate ID",
+              "lookupValue": "={{ $json.candidate_id }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "f23743cf-90bd-4f37-a6fe-16856b4201ec",
+      "name": "Candidate and Round",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "candidate_id",
+              "value": "={{ $json['Candidate ID'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "name",
+              "value": "={{ $json['Name'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "email",
+              "value": "={{ $json['Email'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "job_title",
+              "value": "={{ $json['Job Title'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "ai_summary",
+              "value": "={{ $json['AI summary'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "key_strength",
+              "value": "={{ $json['Key strength'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r7",
+              "name": "matched_skills",
+              "value": "={{ $json['Matched skills'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r8",
+              "name": "round",
+              "value": "={{ Number($json['Round']) || 1 }}",
+              "type": "number"
+            },
+            {
+              "id": "r9",
+              "name": "previous_comments",
+              "value": "={{ $json['Panel comments'] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r10",
+              "name": "calendar_id",
+              "value": "={{ JSON.parse($('Booking Details and Settings').item.json.round_calendars)[String(Number($json['Round']) || 1)] || $('Booking Details and Settings').item.json.default_calendar }}",
+              "type": "string"
+            },
+            {
+              "id": "r11",
+              "name": "day_start",
+              "value": "={{ DateTime.fromISO($('Booking Details and Settings').item.json.interview_date, { zone: 'Asia/Kolkata' }).startOf('day').toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "day_end",
+              "value": "={{ DateTime.fromISO($('Booking Details and Settings').item.json.interview_date, { zone: 'Asia/Kolkata' }).endOf('day').toISO() }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5388cf38-4304-4d37-88c5-b4a6c2b27160",
+      "name": "Get Interviewer's Events",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "={{ $json.calendar_id }}"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $json.day_start }}",
+        "timeMax": "={{ $json.day_end }}",
+        "options": {
+          "recurringEventHandling": "expand"
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "86887547-5192-4fed-b719-227da75e0122",
+      "name": "Find Free Slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = $('Booking Details and Settings').first().json;\nconst c = $('Candidate and Round').first().json;\nconst busy = $input.all().map(i => i.json)\n  .filter(e => e.start && e.start.dateTime && e.status !== 'cancelled' && e.transparency !== 'transparent')\n  .map(e => [DateTime.fromISO(e.start.dateTime).toMillis(), DateTime.fromISO(e.end.dateTime).toMillis()]);\nconst earliest = DateTime.now().plus({ hours: s.min_notice_hours }).toMillis();\nconst free = [];\nfor (const t of s.slot_times.split(',').map(x => x.trim()).filter(Boolean)) {\n  const start = DateTime.fromFormat(s.interview_date + ' ' + t, 'yyyy-MM-dd h:mm a', { zone: 'Asia/Kolkata' });\n  if (!start.isValid) continue;\n  const a = start.toMillis();\n  const b = start.plus({ minutes: s.interview_minutes }).toMillis();\n  if (a < earliest) continue;\n  if (busy.some(([x, y]) => a < y && b > x)) continue;\n  free.push(t);\n}\nreturn [{ json: { ...c, free_slots: free, has_free: free.length > 0, date_text: DateTime.fromISO(s.interview_date).toFormat('cccc, d LLLL yyyy') } }];"
+      }
+    },
+    {
+      "id": "c9254a4b-a9de-4535-8fc0-b16d0d393d65",
+      "name": "Any Free Slot?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.has_free }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "1c98aef0-1fe7-47d4-8aaf-90093e1e6cde",
+      "name": "Pick a Free Slot",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1500,
+        300
+      ],
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify([{ fieldLabel: \"Time slot (IST)\", fieldName: \"time_slot\", fieldType: \"dropdown\", requiredField: true, fieldOptions: { values: $json.free_slots.map(t => ({ option: t })) } }]) }}",
+        "options": {
+          "formTitle": "=Free slots on {{ $json.date_text }}",
+          "formDescription": "These are the times when the interviewer is free. Pick one.",
+          "buttonLabel": "Book interview"
+        }
+      }
+    },
+    {
+      "id": "7950ab94-a4dd-4388-9490-ea96448f98bd",
+      "name": "Interview Slot",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1700,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "i1",
+              "name": "time_slot",
+              "value": "={{ $json.time_slot ?? $json[\"Time slot (IST)\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "i2",
+              "name": "start",
+              "value": "={{ DateTime.fromFormat($('Booking Details and Settings').item.json.interview_date + ' ' + ($json.time_slot ?? $json['Time slot (IST)']), 'yyyy-MM-dd h:mm a', { zone: 'Asia/Kolkata' }).toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "i3",
+              "name": "end",
+              "value": "={{ DateTime.fromFormat($('Booking Details and Settings').item.json.interview_date + ' ' + ($json.time_slot ?? $json['Time slot (IST)']), 'yyyy-MM-dd h:mm a', { zone: 'Asia/Kolkata' }).plus({ minutes: $('Booking Details and Settings').item.json.interview_minutes }).toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "i4",
+              "name": "when_text",
+              "value": "={{ DateTime.fromFormat($('Booking Details and Settings').item.json.interview_date + ' ' + ($json.time_slot ?? $json['Time slot (IST)']), 'yyyy-MM-dd h:mm a', { zone: 'Asia/Kolkata' }).toFormat('cccc, d LLLL yyyy, h:mm a') }} IST",
+              "type": "string"
+            },
+            {
+              "id": "i5",
+              "name": "candidate_id",
+              "value": "={{ $('Candidate and Round').item.json.candidate_id }}",
+              "type": "string"
+            },
+            {
+              "id": "i6",
+              "name": "name",
+              "value": "={{ $('Candidate and Round').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "i7",
+              "name": "email",
+              "value": "={{ $('Candidate and Round').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "i8",
+              "name": "job_title",
+              "value": "={{ $('Candidate and Round').item.json.job_title }}",
+              "type": "string"
+            },
+            {
+              "id": "i9",
+              "name": "ai_summary",
+              "value": "={{ $('Candidate and Round').item.json.ai_summary }}",
+              "type": "string"
+            },
+            {
+              "id": "i10",
+              "name": "key_strength",
+              "value": "={{ $('Candidate and Round').item.json.key_strength }}",
+              "type": "string"
+            },
+            {
+              "id": "i11",
+              "name": "matched_skills",
+              "value": "={{ $('Candidate and Round').item.json.matched_skills }}",
+              "type": "string"
+            },
+            {
+              "id": "i12",
+              "name": "round",
+              "value": "={{ $('Candidate and Round').item.json.round }}",
+              "type": "number"
+            },
+            {
+              "id": "i13",
+              "name": "previous_comments",
+              "value": "={{ $('Candidate and Round').item.json.previous_comments }}",
+              "type": "string"
+            },
+            {
+              "id": "i14",
+              "name": "calendar_id",
+              "value": "={{ $('Candidate and Round').item.json.calendar_id }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "de50956e-07fd-45ff-b940-e1cdea3a345d",
+      "name": "Double-check Slot Is Free",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1900,
+        300
+      ],
+      "parameters": {
+        "resource": "calendar",
+        "operation": "availability",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "={{ $json.calendar_id }}"
+        },
+        "timeMin": "={{ $json.start }}",
+        "timeMax": "={{ $json.end }}",
+        "options": {
+          "outputFormat": "availability"
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "39ed6abc-4b6c-4be1-988d-718ea22a2b6d",
+      "name": "Still Free?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2100,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.available }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "f40327fc-a28e-44bd-a5ef-07f7a901c373",
+      "name": "Create Interview with Meet Link",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        2300,
+        300
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "={{ $('Interview Slot').item.json.calendar_id }}"
+        },
+        "start": "={{ $('Interview Slot').item.json.start }}",
+        "end": "={{ $('Interview Slot').item.json.end }}",
+        "additionalFields": {
+          "summary": "={{ 'Interview Round ' + $('Interview Slot').item.json.round + ': ' + $('Interview Slot').item.json.name + ' - ' + $('Interview Slot').item.json.job_title }}",
+          "description": "={{ 'Candidate ID: ' + $('Interview Slot').item.json.candidate_id + '\\nAI summary: ' + $('Interview Slot').item.json.ai_summary + ($('Interview Slot').item.json.previous_comments ? '\\nEarlier rounds: ' + $('Interview Slot').item.json.previous_comments : '') }}",
+          "attendees": [
+            "={{ $('Interview Slot').item.json.email }}"
+          ],
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          },
+          "sendUpdates": "all"
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "dff641c5-abc6-4785-a650-df405fbe4a0b",
+      "name": "Mark Interview Scheduled",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2500,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Recruitment Pipeline"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Candidates"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Candidate ID": "={{ $('Interview Slot').item.json.candidate_id }}",
+            "Stage": "={{ 'Round ' + $('Interview Slot').item.json.round + ' interview scheduled' }}",
+            "Round": "={{ $('Interview Slot').item.json.round }}",
+            "Interview time": "={{ $('Interview Slot').item.json.when_text }}",
+            "Meet link": "={{ $json.hangoutLink }}"
+          },
+          "matchingColumns": [
+            "Candidate ID"
+          ],
+          "schema": [
+            {
+              "id": "Candidate ID",
+              "displayName": "Candidate ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stage",
+              "displayName": "Stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Round",
+              "displayName": "Round",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Interview time",
+              "displayName": "Interview time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meet link",
+              "displayName": "Meet link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "60209f77-c542-443c-992f-bc41f34b8b04",
+      "name": "Send Interview Confirmation",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2700,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Interview Slot').item.json.email }}",
+        "subject": "={{ 'Interview confirmed (Round ' + $('Interview Slot').item.json.round + '): ' + $('Interview Slot').item.json.job_title + ' at ' + $('Booking Details and Settings').item.json.company_name }}",
+        "emailType": "html",
+        "message": "=<p>Dear {{ $('Interview Slot').item.json.name }},</p><p>Your Round {{ $('Interview Slot').item.json.round }} interview for the <b>{{ $('Interview Slot').item.json.job_title }}</b> role is confirmed.</p><ul><li><b>When:</b> {{ $('Interview Slot').item.json.when_text }}</li><li><b>Duration:</b> {{ $('Booking Details and Settings').item.json.interview_minutes }} minutes</li><li><b>Google Meet:</b> <a href=\"{{ $('Create Interview with Meet Link').item.json.hangoutLink }}\">{{ $('Create Interview with Meet Link').item.json.hangoutLink }}</a></li></ul><p>A calendar invite is also on its way. Please join two minutes early.</p><p>Best wishes,<br>Talent Team, {{ $('Booking Details and Settings').item.json.company_name }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Booking Details and Settings').item.json.company_name }} Talent Team"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "5f9528d3-7659-4318-81ef-17ca2527c222",
+      "name": "Start Panel Feedback (workflow 3)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2900,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Day 10: Recruitment 3 - Panel Feedback & Next Round"
+        },
+        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "candidate_id": "={{ $('Interview Slot').item.json.candidate_id }}",
+            "name": "={{ $('Interview Slot').item.json.name }}",
+            "email": "={{ $('Interview Slot').item.json.email }}",
+            "job_title": "={{ $('Interview Slot').item.json.job_title }}",
+            "ai_summary": "={{ $('Interview Slot').item.json.ai_summary }}",
+            "key_strength": "={{ $('Interview Slot').item.json.key_strength }}",
+            "matched_skills": "={{ $('Interview Slot').item.json.matched_skills }}",
+            "round": "={{ $('Interview Slot').item.json.round }}",
+            "previous_comments": "={{ $('Interview Slot').item.json.previous_comments }}",
+            "when_text": "={{ $('Interview Slot').item.json.when_text }}",
+            "end": "={{ $('Interview Slot').item.json.end }}",
+            "hr_chat_id": "={{ $('Booking Details and Settings').item.json.hr_chat_id }}",
+            "booking_form_url": "={{ $('Booking Details and Settings').item.json.booking_form_url }}",
+            "company_name": "={{ $('Booking Details and Settings').item.json.company_name }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "candidate_id",
+              "displayName": "candidate_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "job_title",
+              "displayName": "job_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "ai_summary",
+              "displayName": "ai_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "key_strength",
+              "displayName": "key_strength",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "matched_skills",
+              "displayName": "matched_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "round",
+              "displayName": "round",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "previous_comments",
+              "displayName": "previous_comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "when_text",
+              "displayName": "when_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "hr_chat_id",
+              "displayName": "hr_chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "booking_form_url",
+              "displayName": "booking_form_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "70fcd8ab-8ff5-4198-96c1-bef61dae7c46",
+      "name": "Booked Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3100,
+        300
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Your interview is booked",
+        "completionMessage": "={{ $('Interview Slot').item.json.when_text }}. Your Google Meet link and calendar invite are on their way to {{ $('Interview Slot').item.json.email }}.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "4d70b9be-82b6-4405-bace-9ab7fbb538d5",
+      "name": "Slot Just Taken Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2300,
+        450
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "=<h2>Sorry, that slot was just taken</h2><p><a href=\"{{ $('Booking Details and Settings').item.json.booking_form_url }}?candidate_id={{ $('Interview Slot').item.json.candidate_id }}\">Pick another time</a>.</p>"
+      }
+    },
+    {
+      "id": "c01df769-aebd-46c7-84b7-08e4712dec9e",
+      "name": "No Free Slots Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1500,
+        450
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "=<h2>No free slots on {{ $json.date_text }}</h2><p>The interviewer is busy all day. <a href=\"{{ $('Booking Details and Settings').item.json.booking_form_url }}?candidate_id={{ $json.candidate_id }}\">Pick another date</a>.</p>"
+      }
+    },
+    {
+      "id": "d0e657f5-87f4-4295-941f-28102173a814",
+      "name": "Sticky Note d0e657f5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        272,
+        208
+      ],
+      "parameters": {
+        "content": "## Step 1: Candidate books a free slot\nPage 1: candidate picks a date. The workflow reads the interviewer calendar for that round (**round_calendars** in settings) and page 2 shows only the free slots. The slot is checked once more just before the Google Calendar event with a Meet link is created.",
+        "color": 4,
+        "width": 1760,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Interview Booking Form": {
+      "main": [
+        [
+          {
+            "node": "Booking Details and Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Booking Details and Settings": {
+      "main": [
+        [
+          {
+            "node": "Find Candidate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Candidate": {
+      "main": [
+        [
+          {
+            "node": "Candidate and Round",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Candidate and Round": {
+      "main": [
+        [
+          {
+            "node": "Get Interviewer's Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Interviewer's Events": {
+      "main": [
+        [
+          {
+            "node": "Find Free Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Free Slots": {
+      "main": [
+        [
+          {
+            "node": "Any Free Slot?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Free Slot?": {
+      "main": [
+        [
+          {
+            "node": "Pick a Free Slot",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Free Slots Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick a Free Slot": {
+      "main": [
+        [
+          {
+            "node": "Interview Slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview Slot": {
+      "main": [
+        [
+          {
+            "node": "Double-check Slot Is Free",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Double-check Slot Is Free": {
+      "main": [
+        [
+          {
+            "node": "Still Free?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Free?": {
+      "main": [
+        [
+          {
+            "node": "Create Interview with Meet Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slot Just Taken Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Interview with Meet Link": {
+      "main": [
+        [
+          {
+            "node": "Mark Interview Scheduled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Interview Scheduled": {
+      "main": [
+        [
+          {
+            "node": "Send Interview Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Interview Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Start Panel Feedback (workflow 3)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Panel Feedback (workflow 3)": {
+      "main": [
+        [
+          {
+            "node": "Booked Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [
+    {
+      "id": "84893b9e-6a1d-4702-88ce-dc33eb8244ef",
+      "name": "Find free slots",
+      "nodeIds": [
+        "66721e67-b924-4e43-808d-d1cd08d3df1f",
+        "3936d271-236b-49c0-bb8a-8f3d8313b622",
+        "f23743cf-90bd-4f37-a6fe-16856b4201ec",
+        "5388cf38-4304-4d37-88c5-b4a6c2b27160",
+        "86887547-5192-4fed-b719-227da75e0122"
+      ],
+      "description": "Finds the candidate and round, reads the interviewer calendar for that day and lists the free slots"
+    }
+  ]
+}

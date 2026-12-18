@@ -1,0 +1,673 @@
+{
+  "name": "Day 10: Recruitment 3 - Panel Feedback & Next Round",
+  "nodes": [
+    {
+      "id": "a4e4915d-775f-4f76-84c5-29e62bb7c1cb",
+      "name": "Interview Booked",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "candidate_id",
+              "type": "string"
+            },
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "email",
+              "type": "string"
+            },
+            {
+              "name": "job_title",
+              "type": "string"
+            },
+            {
+              "name": "ai_summary",
+              "type": "string"
+            },
+            {
+              "name": "key_strength",
+              "type": "string"
+            },
+            {
+              "name": "matched_skills",
+              "type": "string"
+            },
+            {
+              "name": "round",
+              "type": "number"
+            },
+            {
+              "name": "previous_comments",
+              "type": "string"
+            },
+            {
+              "name": "when_text",
+              "type": "string"
+            },
+            {
+              "name": "end",
+              "type": "string"
+            },
+            {
+              "name": "hr_chat_id",
+              "type": "string"
+            },
+            {
+              "name": "booking_form_url",
+              "type": "string"
+            },
+            {
+              "name": "company_name",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "79de5b6d-5d82-455e-864a-63c1be8de6c8",
+      "name": "Wait Until Interview Ends",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $('Interview Booked').item.json.end }}"
+      }
+    },
+    {
+      "id": "a0eda363-72b3-4fba-a92a-ae1ae5b6c915",
+      "name": "Ask Panel for Feedback",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Interview Booked').item.json.hr_chat_id }}",
+        "message": "={{ 'Interview finished (Round ' + $('Interview Booked').item.json.round + ')\\n\\nCandidate: ' + $('Interview Booked').item.json.name + '\\nRole: ' + $('Interview Booked').item.json.job_title + '\\nTime: ' + $('Interview Booked').item.json.when_text + '\\n\\nTap the button and share the panel feedback. Hire sends an AI offer email, Reject sends a kind rejection, Next round invites the candidate to book the next interview.' }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Rating",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "5 - Outstanding"
+                  },
+                  {
+                    "option": "4 - Strong"
+                  },
+                  {
+                    "option": "3 - Average"
+                  },
+                  {
+                    "option": "2 - Weak"
+                  },
+                  {
+                    "option": "1 - Poor"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Recommendation",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Hire"
+                  },
+                  {
+                    "option": "Next round"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Comments",
+              "fieldType": "textarea",
+              "requiredField": false,
+              "placeholder": "What stood out in the interview?"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "messageButtonLabel": "Give feedback",
+          "responseFormTitle": "Interview feedback",
+          "responseFormButtonLabel": "Submit feedback"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "599504a1-7867-4928-b408-400cd4539e9b",
+      "name": "Panel Feedback",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "rating",
+              "value": "={{ ($json.data ?? $json)['Rating'] }}",
+              "type": "string"
+            },
+            {
+              "id": "p2",
+              "name": "recommendation",
+              "value": "={{ ($json.data ?? $json)['Recommendation'] }}",
+              "type": "string"
+            },
+            {
+              "id": "p3",
+              "name": "comments",
+              "value": "={{ ($json.data ?? $json)['Comments'] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "p4",
+              "name": "all_comments",
+              "value": "={{ [$('Interview Booked').item.json.previous_comments, 'Round ' + $('Interview Booked').item.json.round + ' (' + (($json.data ?? $json)['Rating'] ?? '') + ', ' + (($json.data ?? $json)['Recommendation'] ?? '') + '): ' + ((($json.data ?? $json)['Comments']) || 'no comments')].filter(Boolean).join('\\n') }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "49eb5f5f-116d-424e-9011-03f586dd76e0",
+      "name": "Save Panel Feedback",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Candidates"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Candidate ID": "={{ $('Interview Booked').item.json.candidate_id }}",
+            "Stage": "={{ 'Round ' + $('Interview Booked').item.json.round + ' feedback: ' + $json.recommendation }}",
+            "Panel rating": "={{ $json.rating }}",
+            "Recommendation": "={{ $json.recommendation }}",
+            "Panel comments": "={{ $json.all_comments }}"
+          },
+          "matchingColumns": [
+            "Candidate ID"
+          ],
+          "schema": [
+            {
+              "id": "Candidate ID",
+              "displayName": "Candidate ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stage",
+              "displayName": "Stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Panel rating",
+              "displayName": "Panel rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommendation",
+              "displayName": "Recommendation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Panel comments",
+              "displayName": "Panel comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "b00973c0-1fb6-4e8b-90b4-f62ab600cd76",
+      "name": "Next Round?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Panel Feedback').item.json.recommendation }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Next round"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "18ab4faa-2253-4b88-b2c9-bf021885cc99",
+      "name": "Move to Next Round",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1300,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Candidates"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Candidate ID": "={{ $('Interview Booked').item.json.candidate_id }}",
+            "Round": "={{ $('Interview Booked').item.json.round + 1 }}",
+            "Stage": "={{ 'Invited to Round ' + ($('Interview Booked').item.json.round + 1) }}"
+          },
+          "matchingColumns": [
+            "Candidate ID"
+          ],
+          "schema": [
+            {
+              "id": "Candidate ID",
+              "displayName": "Candidate ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Round",
+              "displayName": "Round",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stage",
+              "displayName": "Stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "20c0948e-a14a-4b7a-868c-e33c0934526f",
+      "name": "Email: Next Round Invite",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Interview Booked').item.json.email }}",
+        "subject": "={{ 'Next step: Round ' + ($('Interview Booked').item.json.round + 1) + ' interview for ' + $('Interview Booked').item.json.job_title }}",
+        "emailType": "html",
+        "message": "=<p>Dear {{ $('Interview Booked').item.json.name }},</p><p>Thank you for your time in the Round {{ $('Interview Booked').item.json.round }} interview for the <b>{{ $('Interview Booked').item.json.job_title }}</b> role. The panel enjoyed speaking with you and we would like to invite you to <b>Round {{ $('Interview Booked').item.json.round + 1 }}</b>.</p><p>Please pick a date and time that suits you here:<br><a href=\"{{ $('Interview Booked').item.json.booking_form_url }}?candidate_id={{ $('Interview Booked').item.json.candidate_id }}\">Book your Round {{ $('Interview Booked').item.json.round + 1 }} interview</a></p><p>Best wishes,<br>Talent Team, {{ $('Interview Booked').item.json.company_name }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Interview Booked').item.json.company_name }} Talent Team"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "872499f4-8e7f-48a8-a01f-0765e989cfed",
+      "name": "Send AI Decision Email",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1300,
+        450
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Day 10: Recruitment 4 - AI Offer or Rejection Email"
+        },
+        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "candidate_id": "={{ $('Interview Booked').item.json.candidate_id }}",
+            "name": "={{ $('Interview Booked').item.json.name }}",
+            "email": "={{ $('Interview Booked').item.json.email }}",
+            "job_title": "={{ $('Interview Booked').item.json.job_title }}",
+            "decision": "={{ $('Panel Feedback').item.json.recommendation === 'Hire' ? 'Offer' : 'Reject' }}",
+            "stage": "Interview",
+            "ai_summary": "={{ $('Interview Booked').item.json.ai_summary }}",
+            "key_strength": "={{ $('Interview Booked').item.json.key_strength }}",
+            "matched_skills": "={{ $('Interview Booked').item.json.matched_skills }}",
+            "panel_comments": "={{ $('Panel Feedback').item.json.all_comments }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "candidate_id",
+              "displayName": "candidate_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "job_title",
+              "displayName": "job_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "ai_summary",
+              "displayName": "ai_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "key_strength",
+              "displayName": "key_strength",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "matched_skills",
+              "displayName": "matched_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "panel_comments",
+              "displayName": "panel_comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "b020d432-383e-4b91-9ee2-339c09d504ef",
+      "name": "Sticky Note b020d432",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        272,
+        208
+      ],
+      "parameters": {
+        "content": "## Panel feedback and next round\nCalled by workflow 2 after a booking. Waits until the interview ends, then sends the panel a Telegram form: rating, Hire / Next round / Reject, comments. Next round moves the candidate to the next round and emails a new booking link. Hire or Reject calls workflow 4 for the AI email.",
+        "color": 6,
+        "width": 768,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Interview Booked": {
+      "main": [
+        [
+          {
+            "node": "Wait Until Interview Ends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Until Interview Ends": {
+      "main": [
+        [
+          {
+            "node": "Ask Panel for Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Panel for Feedback": {
+      "main": [
+        [
+          {
+            "node": "Panel Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Panel Feedback": {
+      "main": [
+        [
+          {
+            "node": "Save Panel Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Panel Feedback": {
+      "main": [
+        [
+          {
+            "node": "Next Round?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next Round?": {
+      "main": [
+        [
+          {
+            "node": "Move to Next Round",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send AI Decision Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move to Next Round": {
+      "main": [
+        [
+          {
+            "node": "Email: Next Round Invite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  }
+}

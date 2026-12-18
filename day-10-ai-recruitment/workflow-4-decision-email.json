@@ -1,0 +1,345 @@
+{
+  "name": "Day 10: Recruitment 4 - AI Offer or Rejection Email",
+  "nodes": [
+    {
+      "id": "f3941a46-b122-4b0d-9bb1-e2bed038393f",
+      "name": "Decision Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "candidate_id",
+              "type": "string"
+            },
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "email",
+              "type": "string"
+            },
+            {
+              "name": "job_title",
+              "type": "string"
+            },
+            {
+              "name": "decision",
+              "type": "string"
+            },
+            {
+              "name": "stage",
+              "type": "string"
+            },
+            {
+              "name": "ai_summary",
+              "type": "string"
+            },
+            {
+              "name": "key_strength",
+              "type": "string"
+            },
+            {
+              "name": "matched_skills",
+              "type": "string"
+            },
+            {
+              "name": "panel_comments",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3531f064-b62d-4ea0-9a28-4af49a3c6f4e",
+      "name": "Company Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "company_name",
+              "value": "Your Company",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "hr_name",
+              "value": "Sarala, Talent Team",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "offer_next_steps",
+              "value": "Our HR team will call you within 2 working days to discuss compensation, joining date and documents.",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "92c8f965-854f-4b90-a2ad-10f7b96c3c6b",
+      "name": "AI Writes Decision Email",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        300,
+        450
+      ],
+      "parameters": {
+        "text": "=Write the email now.\n\nDecision: {{ $json.decision }}\nStage reached: {{ $json.stage }}\nCandidate name: {{ $json.name }}\nRole: {{ $json.job_title }}\nCompany: {{ $json.company_name }}\nSigned by: {{ $json.hr_name }}\nAI resume summary: {{ $json.ai_summary }}\nKey strength: {{ $json.key_strength }}\nMatched skills: {{ $json.matched_skills }}\nInterview panel comments: {{ $json.panel_comments || \"none\" }}\nOffer next steps: {{ $json.offer_next_steps }}",
+        "schemaType": "fromAttributes",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "subject",
+              "type": "string",
+              "description": "Email subject line, under 70 characters, no emojis",
+              "required": true
+            },
+            {
+              "name": "body_html",
+              "type": "string",
+              "description": "Full email body as simple HTML using only <p>, <ul>, <li> and <b> tags",
+              "required": true
+            }
+          ]
+        },
+        "options": {
+          "systemPromptTemplate": "You are a warm, professional HR writer. You write one email to a job candidate based on the decision.\nIf the decision is Offer: congratulate them, name the role, mention one or two specific things that impressed the team (from the key strength, matched skills or panel comments), explain the next steps exactly as given, and do not mention any salary figures.\nIf the decision is Reject: thank them sincerely for their time, say clearly but kindly that the company will not move forward for this role, and mention one genuine strength taken from the key strength (not from the matched skills list). Never use belittling words such as basic, limited or lack. Give no detailed reasons and never mention missing skills or scores. Encourage them to apply for future roles that fit their experience. If the stage reached is Screening, thank them for applying instead of for interviewing.\nKeep it under 170 words, plain and human, no emojis, no placeholders like [Name]. Address the candidate by name without anything in brackets. Sign off with the given signature and company name."
+        }
+      }
+    },
+    {
+      "id": "e23bd7df-dab9-4403-a3c4-114089c97fad",
+      "name": "OpenAI Writer Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        100,
+        450
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4.1-mini"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.6
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "a4e8936c-13dc-4857-83e7-e39298701f3a",
+      "name": "Send Decision Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        450
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Company Settings').item.json.email }}",
+        "subject": "={{ $json.output.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.output.body_html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Company Settings').item.json.company_name }} Talent Team"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "4764c4a8-6bf1-43fd-aac8-813453796aec",
+      "name": "Update Candidate Decision",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        700,
+        450
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Recruitment Pipeline"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Candidates"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Candidate ID": "={{ $('Company Settings').item.json.candidate_id }}",
+            "Decision": "={{ $('Company Settings').item.json.decision }}",
+            "Stage": "={{ $('Company Settings').item.json.decision === 'Offer' ? 'Offer sent' : 'Rejected' }}",
+            "Decision email sent": "={{ $now.toFormat(\"dd LLL yyyy, h:mm a\") }}"
+          },
+          "matchingColumns": [
+            "Candidate ID"
+          ],
+          "schema": [
+            {
+              "id": "Candidate ID",
+              "displayName": "Candidate ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Decision",
+              "displayName": "Decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stage",
+              "displayName": "Stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Decision email sent",
+              "displayName": "Decision email sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "ffa3cdae-1c9a-4dfa-af16-6cfd53a16a7a",
+      "name": "Sticky Note ffa3cdae",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        272,
+        208
+      ],
+      "parameters": {
+        "content": "## Sub-workflow 3: AI Offer or Rejection Email\nCalled by workflow 1 (screening rejects) and workflow 2 (after panel feedback).\nAI writes a warm offer or a respectful, specific rejection. No salary figures, no scores or missing skills are ever mentioned. Edit company name and next steps in **Company Settings**.",
+        "color": 5,
+        "width": 560,
+        "height": 368
+      }
+    }
+  ],
+  "connections": {
+    "Decision Request": {
+      "main": [
+        [
+          {
+            "node": "Company Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Company Settings": {
+      "main": [
+        [
+          {
+            "node": "AI Writes Decision Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Writes Decision Email": {
+      "main": [
+        [
+          {
+            "node": "Send Decision Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Writer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Writes Decision Email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Decision Email": {
+      "main": [
+        [
+          {
+            "node": "Update Candidate Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  }
+}

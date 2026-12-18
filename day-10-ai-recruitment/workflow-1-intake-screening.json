@@ -1,0 +1,1036 @@
+{
+  "name": "Day 10: Recruitment 1 - Resume Intake & AI Screening",
+  "nodes": [
+    {
+      "id": "b65bb47a-b38c-4307-93d2-969bc896e419",
+      "name": "Job Application Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {
+        "formTitle": "Apply for a role at Your Company",
+        "formDescription": "Fill in your details and upload your resume as a PDF. You will hear back from us by email.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full name",
+              "fieldName": "full_name",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "e.g. Priya Raman"
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldName": "email",
+              "fieldType": "email",
+              "requiredField": true,
+              "placeholder": "you@example.com"
+            },
+            {
+              "fieldLabel": "Phone",
+              "fieldName": "phone",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "+91 98xxxxxxxx"
+            },
+            {
+              "fieldLabel": "Position",
+              "fieldName": "position",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "JOB-101 | Data Analyst"
+                  },
+                  {
+                    "option": "JOB-102 | n8n Automation Engineer"
+                  },
+                  {
+                    "option": "JOB-103 | HR Executive"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Resume (PDF)",
+              "fieldName": "resume",
+              "fieldType": "file",
+              "requiredField": true,
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "apply",
+          "appendAttribution": false,
+          "buttonLabel": "Submit application",
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Thank you for applying. Our team will review your resume and email you soon."
+            }
+          }
+        }
+      },
+      "webhookId": "6060f5ad-5524-432e-b8c5-3d1e79aeee16"
+    },
+    {
+      "id": "9492361b-1e5d-440b-9e7a-a60eb930b092",
+      "name": "Extract Resume Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ Object.keys($binary)[0] }}",
+        "options": {
+          "joinPages": true,
+          "maxPages": 5
+        }
+      }
+    },
+    {
+      "id": "932c5618-8081-4a8a-bbc1-0ace42031c4c",
+      "name": "Applicant and Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "name",
+              "value": "={{ ($('Job Application Form').item.json.full_name ?? $('Job Application Form').item.json['Full name'] ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "email",
+              "value": "={{ ($('Job Application Form').item.json.email ?? $('Job Application Form').item.json['Email'] ?? '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "phone",
+              "value": "={{ $('Job Application Form').item.json.phone ?? $('Job Application Form').item.json['Phone'] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "job_id",
+              "value": "={{ ($('Job Application Form').item.json.position ?? $('Job Application Form').item.json['Position'] ?? '').split('|')[0].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "resume_text",
+              "value": "={{ ($json.text ?? \"\").slice(0, 15000) }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "invite_threshold",
+              "value": 75,
+              "type": "number"
+            },
+            {
+              "id": "a7",
+              "name": "reject_threshold",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "a8",
+              "name": "hr_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "a9",
+              "name": "booking_form_url",
+              "value": "https://YOUR-N8N-DOMAIN/form/interview-booking",
+              "type": "string"
+            },
+            {
+              "id": "a10",
+              "name": "company_name",
+              "value": "Your Company",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ab3cb8d8-5ef3-4ed2-ba30-203f97d6a500",
+      "name": "Check Duplicate Application",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Recruitment Pipeline"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Candidates"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Email",
+              "lookupValue": "={{ $json.email }}"
+            },
+            {
+              "lookupColumn": "Job ID",
+              "lookupValue": "={{ $json.job_id }}"
+            }
+          ]
+        },
+        "combineFilters": "AND",
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "49a5fdb1-5bbe-452d-a37c-364855b65024",
+      "name": "Already Applied?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json['Candidate ID'] ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "ece90c36-e668-4fb7-bf00-587ff96413cb",
+      "name": "Email: Already Received",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Applicant and Settings').item.json.email }}",
+        "subject": "={{ 'We already have your application for ' + $('Check Duplicate Application').item.json['Job Title'] }}",
+        "emailType": "html",
+        "message": "=<p>Dear {{ $('Applicant and Settings').item.json.name }},</p><p>Thank you for your interest. We already received your application for the <b>{{ $json['Job Title'] }}</b> role on {{ $json['Applied At'] }}, so there is no need to apply again.</p><p>Your application is being processed and we will email you about the next step.</p><p>Best wishes,<br>Talent Team, {{ $('Applicant and Settings').item.json.company_name }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Applicant and Settings').item.json.company_name }} Talent Team"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "62b6b29f-05a2-4be7-a1f0-ce7d55aabf98",
+      "name": "Telegram: Duplicate Note",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Applicant and Settings').item.json.hr_chat_id }}",
+        "text": "=Duplicate application skipped: {{ String($('Applicant and Settings').item.json.name).replace(/[<>&]/g, ' ') }} ({{ $('Applicant and Settings').item.json.email }}) applied again for {{ $('Check Duplicate Application').item.json['Job Title'] }}. Existing record {{ $('Check Duplicate Application').item.json['Candidate ID'] }}, stage: {{ $('Check Duplicate Application').item.json['Stage'] }}.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8f4fc922-0a89-4885-bd06-e20a186009aa",
+      "name": "Get Job Description",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1100,
+        450
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Recruitment Pipeline"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Jobs"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Job ID",
+              "lookupValue": "={{ $('Applicant and Settings').item.json.job_id }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "8cfe64be-ace2-4b65-93a8-d08934db9b94",
+      "name": "AI Resume Screening",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        300,
+        450
+      ],
+      "parameters": {
+        "text": "=JOB\nTitle: {{ $json['Title'] }}\nDescription: {{ $json['Description'] }}\nMust-have skills: {{ $json['Must-have skills'] }}\nMinimum experience (years): {{ $json['Min experience'] }}\n\nRESUME\n{{ $('Applicant and Settings').item.json.resume_text }}",
+        "schemaType": "fromAttributes",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "score",
+              "type": "number",
+              "description": "Overall fit score from 0 to 100 using the rubric",
+              "required": true
+            },
+            {
+              "name": "matched_skills",
+              "type": "string",
+              "description": "Comma-separated must-have skills clearly shown in the resume",
+              "required": true
+            },
+            {
+              "name": "missing_skills",
+              "type": "string",
+              "description": "Comma-separated must-have skills not shown in the resume, or None",
+              "required": true
+            },
+            {
+              "name": "experience_years",
+              "type": "number",
+              "description": "Total years of relevant work experience, one decimal place",
+              "required": true
+            },
+            {
+              "name": "summary",
+              "type": "string",
+              "description": "Two-sentence recruiter summary of fit for this job",
+              "required": true
+            },
+            {
+              "name": "key_strength",
+              "type": "string",
+              "description": "The single most impressive, specific thing in the resume, in one short sentence",
+              "required": true
+            }
+          ]
+        },
+        "options": {
+          "systemPromptTemplate": "You are a fair, experienced technical recruiter. Compare the resume with the job and score the fit from 0 to 100 with this rubric: must-have skills 50 points, relevant experience against the minimum 25 points, role-related achievements 15 points, education and certifications 10 points. Judge only job-related evidence in the resume. Ignore name, gender, age, religion, caste, marital status, photo and location. Do not invent skills that are not written in the resume. If the text is not a resume, give a score of 0 and say so in the summary."
+        }
+      }
+    },
+    {
+      "id": "12701b11-12cc-48c9-a927-97b000dbe0d6",
+      "name": "OpenAI Screening Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        100,
+        450
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4.1-mini"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "eb675d96-a810-4e67-8185-dd2484430bf2",
+      "name": "Candidate Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        450
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "Candidate ID",
+              "value": "=CAND-{{ $now.toFormat('yyMMddHHmmss') }}",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "Applied At",
+              "value": "={{ $now.toFormat('dd LLL yyyy, h:mm a') }}",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "Name",
+              "value": "={{ $('Applicant and Settings').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "Email",
+              "value": "={{ $('Applicant and Settings').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "Phone",
+              "value": "={{ $('Applicant and Settings').item.json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "Job ID",
+              "value": "={{ $('Get Job Description').item.json['Job ID'] }}",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "Job Title",
+              "value": "={{ $('Get Job Description').item.json['Title'] }}",
+              "type": "string"
+            },
+            {
+              "id": "c8",
+              "name": "Score",
+              "value": "={{ Math.round($json.output.score) }}",
+              "type": "number"
+            },
+            {
+              "id": "c9",
+              "name": "Matched skills",
+              "value": "={{ $json.output.matched_skills }}",
+              "type": "string"
+            },
+            {
+              "id": "c10",
+              "name": "Missing skills",
+              "value": "={{ $json.output.missing_skills }}",
+              "type": "string"
+            },
+            {
+              "id": "c11",
+              "name": "Experience yrs",
+              "value": "={{ $json.output.experience_years }}",
+              "type": "number"
+            },
+            {
+              "id": "c12",
+              "name": "AI summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "c13",
+              "name": "Key strength",
+              "value": "={{ $json.output.key_strength }}",
+              "type": "string"
+            },
+            {
+              "id": "c14",
+              "name": "Stage",
+              "value": "={{ $json.output.score >= $('Applicant and Settings').item.json.invite_threshold ? 'Invited' : ($json.output.score < $('Applicant and Settings').item.json.reject_threshold ? 'Not shortlisted' : 'Hold for HR review') }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7e9c1407-c029-494e-910b-70558c6d636a",
+      "name": "Save to Candidates Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        700,
+        450
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Recruitment Pipeline"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Candidates"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "2eb305aa-ad8d-423c-b684-3d3d1c853c6d",
+      "name": "Telegram Summary to HR",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        450
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Applicant and Settings').item.json.hr_chat_id }}",
+        "text": "=<b>New application: {{ $('Candidate Record').item.json['Job Title'] }}</b>\n\n{{ $('Candidate Record').item.json.Name.replace(/[<>&]/g, ' ') }}  |  Score <b>{{ $('Candidate Record').item.json.Score }}/100</b>\nExperience: {{ $('Candidate Record').item.json['Experience yrs'] }} yrs\nMatched: {{ String($('Candidate Record').item.json['Matched skills']).replace(/[<>&]/g, ' ') }}\nMissing: {{ String($('Candidate Record').item.json['Missing skills']).replace(/[<>&]/g, ' ') }}\n\n{{ String($('Candidate Record').item.json['AI summary']).replace(/[<>&]/g, ' ') }}\n\nNext step: <b>{{ $('Candidate Record').item.json.Stage }}</b>",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a6525bf4-2870-4216-8c26-617042023084",
+      "name": "Route by Score",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        450
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Invite",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Candidate Record').item.json.Stage }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "Invited"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Not shortlisted",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Candidate Record').item.json.Stage }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "Not shortlisted"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b422d021-a208-4fc2-b396-66f34302991f",
+      "name": "Send Interview Invite",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        450
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Candidate Record').item.json.Email }}",
+        "subject": "={{ 'You are shortlisted: ' + $('Candidate Record').item.json['Job Title'] + ' at ' + $('Applicant and Settings').item.json.company_name }}",
+        "emailType": "html",
+        "message": "=<p>Dear {{ $('Candidate Record').item.json.Name }},</p><p>Thank you for applying for the <b>{{ $('Candidate Record').item.json['Job Title'] }}</b> role. Your profile stood out and we would like to invite you to a 45 minute video interview.</p><p>Please pick a date and time that suits you here:<br><a href=\"{{ $('Applicant and Settings').item.json.booking_form_url }}?candidate_id={{ $('Candidate Record').item.json['Candidate ID'] }}\">Book your interview slot</a></p><p>You will get a Google Meet link as soon as you book.</p><p>Best wishes,<br>Talent Team, {{ $('Applicant and Settings').item.json.company_name }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Applicant and Settings').item.json.company_name }} Talent Team"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "c99d096c-bfc4-4599-841d-5ae4c699bfc7",
+      "name": "Send AI Rejection Email",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1300,
+        600
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Day 10: Recruitment 4 - AI Offer or Rejection Email"
+        },
+        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "candidate_id": "={{ $('Candidate Record').item.json['Candidate ID'] }}",
+            "name": "={{ $('Candidate Record').item.json.Name }}",
+            "email": "={{ $('Candidate Record').item.json.Email }}",
+            "job_title": "={{ $('Candidate Record').item.json['Job Title'] }}",
+            "decision": "Reject",
+            "stage": "Screening",
+            "ai_summary": "={{ $('Candidate Record').item.json['AI summary'] }}",
+            "key_strength": "={{ $('Candidate Record').item.json['Key strength'] }}",
+            "matched_skills": "={{ $('Candidate Record').item.json['Matched skills'] }}",
+            "panel_comments": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "candidate_id",
+              "displayName": "candidate_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "job_title",
+              "displayName": "job_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "ai_summary",
+              "displayName": "ai_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "key_strength",
+              "displayName": "key_strength",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "matched_skills",
+              "displayName": "matched_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "panel_comments",
+              "displayName": "panel_comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "73784e2d-e529-4590-9aea-bb955ffbca23",
+      "name": "Sticky Note 73784e2d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        272,
+        208
+      ],
+      "parameters": {
+        "content": "## Day 10: AI Recruitment Pipeline (main workflow)\nApplication form -> PDF text -> duplicate check (same email + same job) -> job description from the **Jobs** tab -> AI score out of 100 -> row in **Candidates** tab -> Telegram summary to HR.\nScore 75+: invite email with booking link (workflow 2). Below 50: polite AI rejection (workflow 3). 50-74: held for HR review.\nChange thresholds, HR chat id and company name in **Applicant and Settings**.",
+        "color": 7,
+        "width": 960,
+        "height": 368
+      }
+    }
+  ],
+  "connections": {
+    "Job Application Form": {
+      "main": [
+        [
+          {
+            "node": "Extract Resume Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Resume Text": {
+      "main": [
+        [
+          {
+            "node": "Applicant and Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Applicant and Settings": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Application": {
+      "main": [
+        [
+          {
+            "node": "Already Applied?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Applied?": {
+      "main": [
+        [
+          {
+            "node": "Email: Already Received",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Job Description",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: Already Received": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Duplicate Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Description": {
+      "main": [
+        [
+          {
+            "node": "AI Resume Screening",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Resume Screening": {
+      "main": [
+        [
+          {
+            "node": "Candidate Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Screening Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Resume Screening",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Candidate Record": {
+      "main": [
+        [
+          {
+            "node": "Save to Candidates Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Candidates Sheet": {
+      "main": [
+        [
+          {
+            "node": "Telegram Summary to HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Summary to HR": {
+      "main": [
+        [
+          {
+            "node": "Route by Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Score": {
+      "main": [
+        [
+          {
+            "node": "Send Interview Invite",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send AI Rejection Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [
+    {
+      "id": "cb099290-2536-4ae4-a748-3c401b8a0b19",
+      "name": "Read resume",
+      "nodeIds": [
+        "9492361b-1e5d-440b-9e7a-a60eb930b092",
+        "932c5618-8081-4a8a-bbc1-0ace42031c4c"
+      ],
+      "description": "Extracts the PDF resume text and reads settings and the applicant details"
+    },
+    {
+      "id": "c9c4c534-7f4f-40f2-a098-df1ccbfb4edc",
+      "name": "Duplicate check",
+      "nodeIds": [
+        "ab3cb8d8-5ef3-4ed2-ba30-203f97d6a500",
+        "49a5fdb1-5bbe-452d-a37c-364855b65024"
+      ],
+      "description": "Same email already applied for the same job? Skip scoring, reply once and tell HR"
+    },
+    {
+      "id": "f212f26a-c2dd-46eb-b7b0-736228ad51bb",
+      "name": "AI screening and logging",
+      "nodeIds": [
+        "8cfe64be-ace2-4b65-93a8-d08934db9b94",
+        "eb675d96-a810-4e67-8185-dd2484430bf2",
+        "7e9c1407-c029-494e-910b-70558c6d636a",
+        "2eb305aa-ad8d-423c-b684-3d3d1c853c6d"
+      ],
+      "description": "AI scores the resume against the job, saves the candidate row and sends HR a Telegram summary"
+    }
+  ]
+}
