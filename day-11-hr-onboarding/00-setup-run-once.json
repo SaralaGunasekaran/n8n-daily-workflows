@@ -1,0 +1,112 @@
+{
+  "name": "Day 11: Onboarding Setup (run once)",
+  "nodes": [
+    {
+      "id": "d2a978d0-f71b-4e6c-b9ac-f534d16f3e4a",
+      "name": "Run Setup Once",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7bf1fe6a-91a5-4613-9324-f5f7db98a501",
+      "name": "Create Employee Onboarding Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "create",
+        "title": "Employee Onboarding",
+        "sheetsUi": {
+          "sheetValues": [
+            {
+              "title": "Employees"
+            },
+            {
+              "title": "Tasks"
+            },
+            {
+              "title": "Checklist Template"
+            },
+            {
+              "title": "Check-ins"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "85533be2-83d5-42d8-945f-f738f59a5320",
+      "name": "Write Headers and Checklist Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"valueInputOption\": \"RAW\", \"data\": [{\"range\": \"Employees!A1\", \"values\": [[\"Employee ID\", \"Created At\", \"Full name\", \"Personal email\", \"Phone\", \"Department\", \"Job title\", \"Joining date\", \"Work mode\", \"Location\", \"Manager name\", \"Manager email\", \"Buddy name\", \"Buddy email\", \"Laptop\", \"Proposed work email\", \"Status\", \"Tasks created\", \"Docs status\", \"Docs submitted at\", \"Emergency contact\", \"Blood group\", \"T-shirt size\", \"Orientation event\", \"Last check-in\", \"Check-in sentiment\", \"Risk level\", \"Notes\", \"Check-ins sent\"]]}, {\"range\": \"Tasks!A1\", \"values\": [[\"Task ID\", \"Employee ID\", \"Employee name\", \"Task\", \"Category\", \"Owner role\", \"Owner email\", \"Due date\", \"Status\", \"Completed at\", \"Completion note\"]]}, {\"range\": \"Checklist Template!A1\", \"values\": [[\"Task\", \"Category\", \"Owner role\", \"Day offset\", \"Department\"], [\"Send offer pack, policy handbook and joining instructions\", \"Pre-boarding\", \"HR\", -7, \"All\"], [\"Submit pre-boarding documents\", \"Pre-boarding\", \"Employee\", -5, \"All\"], [\"Verify documents and start background check\", \"Compliance\", \"HR\", -3, \"All\"], [\"Create work email, Slack and HRMS accounts\", \"IT setup\", \"IT\", -3, \"All\"], [\"Prepare laptop, charger and accessories\", \"IT setup\", \"IT\", -2, \"All\"], [\"Add to payroll and collect bank and tax details\", \"Payroll\", \"Finance\", -2, \"All\"], [\"Write first-week plan and 30-60-90 day goals\", \"Manager prep\", \"Manager\", -2, \"All\"], [\"Announce the new joiner to the team\", \"Manager prep\", \"Manager\", -1, \"All\"], [\"Grant GitHub, n8n and staging access\", \"IT setup\", \"IT\", 0, \"Engineering\"], [\"Grant CRM and sales tools access\", \"IT setup\", \"IT\", 0, \"Sales\"], [\"Grant ads, analytics and design tools access\", \"IT setup\", \"IT\", 0, \"Marketing\"], [\"Day 1 welcome call and team lunch\", \"Day 1\", \"Buddy\", 0, \"All\"], [\"Day 1 orientation and policy walkthrough\", \"Day 1\", \"HR\", 0, \"All\"], [\"Issue ID card and enrol in PF, ESI and insurance\", \"Compliance\", \"HR\", 1, \"All\"], [\"Complete POSH and information security training\", \"Training\", \"Employee\", 7, \"All\"], [\"Week 1 check-in with the new joiner\", \"Check-in\", \"Manager\", 7, \"All\"], [\"30-day review and goal check\", \"Check-in\", \"Manager\", 30, \"All\"], [\"60-day HR check-in\", \"Check-in\", \"HR\", 60, \"All\"], [\"90-day probation review and confirmation\", \"Check-in\", \"Manager\", 90, \"All\"]]}, {\"range\": \"Check-ins!A1\", \"values\": [[\"Check-in ID\", \"Submitted At\", \"Employee ID\", \"Employee name\", \"Milestone\", \"Overall rating\", \"Role clarity\", \"Tools access\", \"Manager support\", \"Going well\", \"Needs help\", \"AI sentiment\", \"Risk level\", \"AI summary\", \"Suggested action\"]]}]}",
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run Setup Once": {
+      "main": [
+        [
+          {
+            "node": "Create Employee Onboarding Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Employee Onboarding Sheet": {
+      "main": [
+        [
+          {
+            "node": "Write Headers and Checklist Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

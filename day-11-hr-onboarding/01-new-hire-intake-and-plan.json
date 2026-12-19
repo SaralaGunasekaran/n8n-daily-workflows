@@ -1,0 +1,1382 @@
+{
+  "name": "Day 11: Onboarding 1 - New Hire Intake & Plan",
+  "nodes": [
+    {
+      "id": "5e14ae5c-cfa1-4f51-a524-229bbf72cb4b",
+      "name": "New Hire Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "New Hire Onboarding (HR only)",
+        "formDescription": "Fill this once the candidate has accepted the offer. The system creates the employee record, the full onboarding checklist, calendar invites and emails to the new hire, IT, manager and buddy.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full name",
+              "fieldName": "full_name",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "e.g. Kavya Menon"
+            },
+            {
+              "fieldLabel": "Personal email",
+              "fieldName": "personal_email",
+              "fieldType": "email",
+              "requiredField": true,
+              "placeholder": "name@gmail.com"
+            },
+            {
+              "fieldLabel": "Phone",
+              "fieldName": "phone",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "+91 98xxxxxxxx"
+            },
+            {
+              "fieldLabel": "Department",
+              "fieldName": "department",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Engineering"
+                  },
+                  {
+                    "option": "Sales"
+                  },
+                  {
+                    "option": "Marketing"
+                  },
+                  {
+                    "option": "Operations"
+                  },
+                  {
+                    "option": "Finance"
+                  },
+                  {
+                    "option": "HR"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Job title",
+              "fieldName": "job_title",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "e.g. Automation Engineer"
+            },
+            {
+              "fieldLabel": "Joining date",
+              "fieldName": "joining_date",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Work mode",
+              "fieldName": "work_mode",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Office"
+                  },
+                  {
+                    "option": "Hybrid"
+                  },
+                  {
+                    "option": "Remote"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Work location",
+              "fieldName": "location",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "e.g. Chennai office"
+            },
+            {
+              "fieldLabel": "Reporting manager name",
+              "fieldName": "manager_name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Reporting manager email",
+              "fieldName": "manager_email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Onboarding buddy name",
+              "fieldName": "buddy_name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Onboarding buddy email",
+              "fieldName": "buddy_email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Laptop",
+              "fieldName": "laptop",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Windows laptop"
+                  },
+                  {
+                    "option": "MacBook"
+                  },
+                  {
+                    "option": "Not needed"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Notes for IT and HR",
+              "fieldName": "notes",
+              "fieldType": "textarea",
+              "requiredField": false,
+              "placeholder": "Special software, access or accessibility needs"
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "new-hire",
+          "appendAttribution": false,
+          "buttonLabel": "Start onboarding"
+        }
+      }
+    },
+    {
+      "id": "799a23b1-7ee3-498b-baa3-b4a39b303f49",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "company_name",
+              "value": "Sarven Apps",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "hr_email",
+              "value": "hr@yourcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "it_email",
+              "value": "it@yourcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "finance_email",
+              "value": "finance@yourcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "s5",
+              "name": "hr_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "s6",
+              "name": "base_url",
+              "value": "https://your-n8n.example.com",
+              "type": "string"
+            },
+            {
+              "id": "s7",
+              "name": "work_email_domain",
+              "value": "sarvenapps.com",
+              "type": "string"
+            },
+            {
+              "id": "s8",
+              "name": "reporting_time",
+              "value": "09:30",
+              "type": "string"
+            },
+            {
+              "id": "s9",
+              "name": "orientation_time",
+              "value": "10:00",
+              "type": "string"
+            },
+            {
+              "id": "s10",
+              "name": "manager_1on1_time",
+              "value": "15:00",
+              "type": "string"
+            },
+            {
+              "id": "s11",
+              "name": "sheet_url",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b9e70729-cb07-46ba-bf46-cc0f2a19fd73",
+      "name": "Validate and Prepare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const f = $('New Hire Form').first().json;\nconst s = $input.first().json;\nconst g = (k, label) => String(f[k] ?? f[label] ?? '').trim();\nconst name = g('full_name', 'Full name').replace(/\\s+/g, ' ');\nconst email = g('personal_email', 'Personal email').toLowerCase();\nconst phone = g('phone', 'Phone');\nconst department = g('department', 'Department');\nconst jobTitle = g('job_title', 'Job title');\nconst joinRaw = g('joining_date', 'Joining date');\nconst workMode = g('work_mode', 'Work mode');\nconst location = g('location', 'Work location');\nconst managerName = g('manager_name', 'Reporting manager name');\nconst managerEmail = g('manager_email', 'Reporting manager email').toLowerCase();\nconst buddyName = g('buddy_name', 'Onboarding buddy name');\nconst buddyEmail = g('buddy_email', 'Onboarding buddy email').toLowerCase();\nconst laptop = g('laptop', 'Laptop');\nconst notes = g('notes', 'Notes for IT and HR');\n\nconst errors = [];\nconst emailRe = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/;\nif (name.length < 3 || !/[a-zA-Z]/.test(name)) errors.push('Full name looks incomplete.');\n[['Personal email', email], ['Manager email', managerEmail], ['Buddy email', buddyEmail]].forEach(([label, v]) => {\n  if (!emailRe.test(v)) errors.push(label + ' \"' + v + '\" is not a valid email address.');\n});\nconst digits = phone.replace(/\\D/g, '');\nif (digits.length < 10 || digits.length > 13) errors.push('Phone number must have 10 to 13 digits.');\nif (email && (email === managerEmail || email === buddyEmail)) errors.push('The new hire cannot be their own manager or buddy.');\nif (managerEmail && managerEmail === buddyEmail) errors.push('Manager and buddy must be two different people.');\nif (!jobTitle) errors.push('Job title is missing.');\n\nconst zone = 'Asia/Kolkata';\nconst today = DateTime.now().setZone(zone).startOf('day');\nconst join = DateTime.fromISO(joinRaw, { zone }).startOf('day');\nlet daysToJoin = null;\nif (!join.isValid) {\n  errors.push('Joining date is missing or not a valid date.');\n} else {\n  daysToJoin = Math.round(join.diff(today, 'days').days);\n  if (daysToJoin < 1) errors.push('Joining date must be after today (you entered ' + join.toFormat('d LLL yyyy') + ').');\n  if (daysToJoin > 180) errors.push('Joining date is more than 6 months away. Start onboarding closer to the date.');\n  if (join.weekday > 5) errors.push('Joining date ' + join.toFormat('cccc, d LLL') + ' is a weekend. Please pick a weekday.');\n}\n\nconst valid = errors.length === 0;\nconst at = (t) => {\n  const [h, m] = t.split(':').map(Number);\n  return join.set({ hour: h, minute: m });\n};\nconst rand = Math.random().toString(36).slice(2, 6).toUpperCase();\nconst employeeId = 'EMP-' + DateTime.now().setZone(zone).toFormat('yyMMdd') + '-' + rand;\nconst parts = name.toLowerCase().normalize('NFD').replace(/[^a-z\\s]/g, '').split(/\\s+/).filter(Boolean);\nconst workEmail = parts.length > 1 ? parts[0] + '.' + parts[parts.length - 1] + '@' + s.work_email_domain : (parts[0] || 'new.joiner') + '@' + s.work_email_domain;\n\nreturn [{ json: {\n  valid,\n  errors,\n  error_text: errors.join(' '),\n  employee_id: employeeId,\n  name,\n  first_name: name.split(' ')[0],\n  email, phone, department, job_title: jobTitle, work_mode: workMode, location,\n  manager_name: managerName, manager_email: managerEmail,\n  buddy_name: buddyName, buddy_email: buddyEmail,\n  laptop, notes,\n  work_email: workEmail,\n  joining_date: valid ? join.toISODate() : joinRaw,\n  joining_pretty: valid ? join.toFormat('cccc, d LLLL yyyy') : joinRaw,\n  days_to_join: daysToJoin,\n  short_notice: daysToJoin !== null && daysToJoin < 7,\n  reporting_time_pretty: valid ? at(s.reporting_time).toFormat('h:mm a') : '',\n  orientation_start: valid ? at(s.orientation_time).toISO() : '',\n  orientation_end: valid ? at(s.orientation_time).plus({ hours: 1 }).toISO() : '',\n  orientation_pretty: valid ? at(s.orientation_time).toFormat('h:mm a') : '',\n  one_on_one_start: valid ? at(s.manager_1on1_time).toISO() : '',\n  one_on_one_end: valid ? at(s.manager_1on1_time).plus({ minutes: 30 }).toISO() : '',\n  one_on_one_pretty: valid ? at(s.manager_1on1_time).toFormat('h:mm a') : '',\n  docs_form_url: s.base_url + '/form/onboarding-documents?employee_id=' + employeeId,\n  ...s\n} }];"
+      }
+    },
+    {
+      "id": "c23ffe1c-5d91-4f9c-9b7e-50c3984fadb8",
+      "name": "Details Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2db3c1e8-53b1-4e2e-a6f8-83c8f0097eec",
+      "name": "Check Existing Employee",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Personal email",
+              "lookupValue": "={{ $('Validate and Prepare').first().json.email }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "fbe762ab-2cc2-4ba4-8313-5495cebaebc0",
+      "name": "Already Onboarding?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json['Employee ID'] ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d5356b11-a433-4d14-980a-003c2b30eabe",
+      "name": "Telegram: Duplicate Blocked",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Validate and Prepare').first().json.hr_chat_id }}",
+        "text": "=Duplicate onboarding blocked: {{ $('Validate and Prepare').first().json.name.replace(/[<>&]/g, ' ') }} ({{ $('Validate and Prepare').first().json.email }}) already exists as {{ $('Check Existing Employee').first().json['Employee ID'] }}, status {{ $('Check Existing Employee').first().json['Status'] }}, joining {{ $('Check Existing Employee').first().json['Joining date'] }}.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "21a07d1b-3ce6-42c3-b243-dd3560f1c771",
+      "name": "Show Already Onboarding",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1820,
+        0
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "This person is already being onboarded",
+        "completionMessage": "={{ $('Validate and Prepare').first().json.name }} already has employee record {{ $('Check Existing Employee').first().json['Employee ID'] }} (status: {{ $('Check Existing Employee').first().json['Status'] }}). No duplicate was created. Edit the existing row in the Employees sheet if details changed.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "9fb41981-7083-4cb9-b7cf-c451f22ec832",
+      "name": "Employee Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        180
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "Employee ID",
+              "value": "={{ $('Validate and Prepare').first().json.employee_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e2",
+              "name": "Created At",
+              "value": "={{ $now.setZone('Asia/Kolkata').toFormat('dd LLL yyyy, h:mm a') }}",
+              "type": "string"
+            },
+            {
+              "id": "e3",
+              "name": "Full name",
+              "value": "={{ $('Validate and Prepare').first().json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "e4",
+              "name": "Personal email",
+              "value": "={{ $('Validate and Prepare').first().json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "e5",
+              "name": "Phone",
+              "value": "={{ $('Validate and Prepare').first().json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "e6",
+              "name": "Department",
+              "value": "={{ $('Validate and Prepare').first().json.department }}",
+              "type": "string"
+            },
+            {
+              "id": "e7",
+              "name": "Job title",
+              "value": "={{ $('Validate and Prepare').first().json.job_title }}",
+              "type": "string"
+            },
+            {
+              "id": "e8",
+              "name": "Joining date",
+              "value": "={{ $('Validate and Prepare').first().json.joining_date }}",
+              "type": "string"
+            },
+            {
+              "id": "e9",
+              "name": "Work mode",
+              "value": "={{ $('Validate and Prepare').first().json.work_mode }}",
+              "type": "string"
+            },
+            {
+              "id": "e10",
+              "name": "Location",
+              "value": "={{ $('Validate and Prepare').first().json.location }}",
+              "type": "string"
+            },
+            {
+              "id": "e11",
+              "name": "Manager name",
+              "value": "={{ $('Validate and Prepare').first().json.manager_name }}",
+              "type": "string"
+            },
+            {
+              "id": "e12",
+              "name": "Manager email",
+              "value": "={{ $('Validate and Prepare').first().json.manager_email }}",
+              "type": "string"
+            },
+            {
+              "id": "e13",
+              "name": "Buddy name",
+              "value": "={{ $('Validate and Prepare').first().json.buddy_name }}",
+              "type": "string"
+            },
+            {
+              "id": "e14",
+              "name": "Buddy email",
+              "value": "={{ $('Validate and Prepare').first().json.buddy_email }}",
+              "type": "string"
+            },
+            {
+              "id": "e15",
+              "name": "Laptop",
+              "value": "={{ $('Validate and Prepare').first().json.laptop }}",
+              "type": "string"
+            },
+            {
+              "id": "e16",
+              "name": "Proposed work email",
+              "value": "={{ $('Validate and Prepare').first().json.work_email }}",
+              "type": "string"
+            },
+            {
+              "id": "e17",
+              "name": "Status",
+              "value": "Pre-boarding",
+              "type": "string"
+            },
+            {
+              "id": "e18",
+              "name": "Docs status",
+              "value": "Pending",
+              "type": "string"
+            },
+            {
+              "id": "e19",
+              "name": "Risk level",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "e20",
+              "name": "Notes",
+              "value": "={{ $('Validate and Prepare').first().json.notes }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "450ab69e-1d20-4dee-a177-1d6b0eb66336",
+      "name": "Save to Employees Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1820,
+        180
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "7aca9ad6-3d86-476a-a471-56d4b7124e73",
+      "name": "Get Checklist Template",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2080,
+        180
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Checklist Template"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "63877a65-ea1f-42d0-858b-329d64829309",
+      "name": "Build Task Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        180
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const h = $('Validate and Prepare').first().json;\nconst zone = 'Asia/Kolkata';\nconst today = DateTime.now().setZone(zone).startOf('day');\nconst join = DateTime.fromISO(h.joining_date, { zone }).startOf('day');\nconst owners = {\n  HR: h.hr_email, IT: h.it_email, Finance: h.finance_email,\n  Manager: h.manager_email, Buddy: h.buddy_email, Employee: h.email\n};\nconst rows = $input.all().map(i => i.json).filter(r => String(r.Task || '').trim());\nconst mine = rows.filter(r => {\n  const d = String(r.Department || 'All').split(',').map(x => x.trim().toLowerCase());\n  if (h.laptop === 'Not needed' && /laptop/i.test(String(r.Task))) return false;\n  return d.includes('all') || d.includes(h.department.toLowerCase());\n});\nconst plan = mine.map(r => {\n  const offset = Number(r['Day offset']) || 0;\n  let due = join.plus({ days: offset });\n  if (due.weekday === 6) due = offset < 0 ? due.minus({ days: 1 }) : due.plus({ days: 2 });\n  if (due.weekday === 7) due = offset < 0 ? due.minus({ days: 2 }) : due.plus({ days: 1 });\n  let note = '';\n  if (due < today) { due = today; note = 'Short notice: due today'; }\n  return { task: r, offset, due, note };\n}).sort((a, b) => a.due.toMillis() - b.due.toMillis() || a.offset - b.offset);\nreturn plan.map((p, i) => ({ json: {\n  'Task ID': h.employee_id + '-T' + String(i + 1).padStart(2, '0'),\n  'Employee ID': h.employee_id,\n  'Employee name': h.name,\n  'Task': String(p.task.Task).trim(),\n  'Category': p.task.Category || '',\n  'Owner role': p.task['Owner role'] || 'HR',\n  'Owner email': owners[p.task['Owner role']] || h.hr_email,\n  'Due date': p.due.toISODate(),\n  'Status': 'Pending',\n  'Completed at': '',\n  'Completion note': p.note\n} }));"
+      }
+    },
+    {
+      "id": "df62ad11-add7-4667-b993-bb4fb797d28b",
+      "name": "Save to Tasks Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2600,
+        180
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tasks"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "858905b7-8bd6-4e60-bfb3-ab0b953d9520",
+      "name": "Plan Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        180
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const tasks = $('Build Task Plan').all().map(i => i.json);\nconst fmt = d => DateTime.fromISO(d).toFormat('ccc d LLL');\nconst esc = s => String(s).replace(/[<>&]/g, ' ');\nconst rowsFor = list => list.map(t => '<tr><td style=\"padding:4px 10px;border:1px solid #ddd\">' + esc(t.Task) + '</td><td style=\"padding:4px 10px;border:1px solid #ddd\">' + t['Owner role'] + '</td><td style=\"padding:4px 10px;border:1px solid #ddd\">' + fmt(t['Due date']) + '</td></tr>').join('');\nconst table = list => '<table style=\"border-collapse:collapse;font-size:14px\"><tr style=\"background:#f3f4f6\"><th style=\"padding:4px 10px;border:1px solid #ddd;text-align:left\">Task</th><th style=\"padding:4px 10px;border:1px solid #ddd;text-align:left\">Owner</th><th style=\"padding:4px 10px;border:1px solid #ddd;text-align:left\">Due</th></tr>' + rowsFor(list) + '</table>';\nconst pick = roles => tasks.filter(t => roles.includes(t['Owner role']));\nreturn [{ json: {\n  task_count: tasks.length,\n  short_notice_count: tasks.filter(t => t['Completion note']).length,\n  it_table: table(pick(['IT'])),\n  manager_table: table(pick(['Manager', 'Buddy'])),\n  employee_table: table(pick(['Employee'])),\n  full_table: table(tasks),\n  by_owner: ['HR', 'IT', 'Finance', 'Manager', 'Buddy', 'Employee'].map(r => r + ' ' + pick([r]).length).join(', ')\n} }];"
+      }
+    },
+    {
+      "id": "83bc4834-e60f-4898-9140-595c8afbc62a",
+      "name": "AI Personal Welcome Note",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        3120,
+        180
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=New joiner: {{ $('Validate and Prepare').first().json.name }}\nRole: {{ $('Validate and Prepare').first().json.job_title }}\nTeam: {{ $('Validate and Prepare').first().json.department }}\nManager: {{ $('Validate and Prepare').first().json.manager_name }}\nBuddy: {{ $('Validate and Prepare').first().json.buddy_name }}\nWork mode: {{ $('Validate and Prepare').first().json.work_mode }}\nCompany: {{ $('Validate and Prepare').first().json.company_name }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You write the opening of a welcome email from an HR team to a new employee who has just accepted an offer. Write exactly two short paragraphs, 90 words in total at most, warm and professional, in simple Indian business English. Mention the role and team, say how the manager and buddy will help in the first weeks, and say the team is looking forward to working together. Do NOT mention any date, time, address, salary, link, document or policy, because those are added separately. No greeting line and no sign-off. Output plain text paragraphs separated by one blank line, with no markdown and no emojis."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f69dfd8d-de42-4538-bdbe-4007ac45bb99",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        3120,
+        360
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4.1-mini"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.6
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "684e9db8-00f1-4715-9454-f0afa7ff9f75",
+      "name": "Send Welcome Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3380,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Validate and Prepare').first().json.email }}",
+        "subject": "=Welcome to {{ $('Validate and Prepare').first().json.company_name }}, {{ $('Validate and Prepare').first().json.first_name }}! Your joining details for {{ $('Validate and Prepare').first().json.joining_pretty }}",
+        "emailType": "html",
+        "message": "={{ (() => { const h = $('Validate and Prepare').first().json; const p = $('Plan Summary').first().json; const ai = String($json.text || '').replace(/```[a-z]*/g, '').trim().split(/\\n\\s*\\n/).map(x => '<p>' + x.replace(/[<>]/g, '') + '</p>').join(''); return '<div style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111\"><p>Dear ' + h.first_name + ',</p>' + ai + '<h3 style=\"margin-bottom:4px\">Your first day</h3><table style=\"font-size:14px\"><tr><td style=\"padding:2px 12px 2px 0\"><b>Date</b></td><td>' + h.joining_pretty + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Reporting time</b></td><td>' + h.reporting_time_pretty + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Location</b></td><td>' + h.location + ' (' + h.work_mode + ')</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Manager</b></td><td>' + h.manager_name + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Buddy</b></td><td>' + h.buddy_name + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Employee ID</b></td><td>' + h.employee_id + '</td></tr></table><p>You will receive calendar invites for the ' + h.orientation_pretty + ' orientation and a ' + h.one_on_one_pretty + ' welcome 1:1 with your manager.</p><h3 style=\"margin-bottom:4px\">Before you join</h3><p>Please upload your documents (ID proof, address proof, education certificate, photo and signed offer letter) here:</p><p><a href=\"' + h.docs_form_url + '\" style=\"background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block\">Submit my joining documents</a></p>' + p.employee_table + '<p>Please carry the original ID proof on Day 1 for verification. Reply to this email if you have any questions.</p><p>See you soon,<br>People Team, ' + h.company_name + '</p></div>'; })() }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Validate and Prepare').first().json.company_name }} People Team",
+          "replyTo": "={{ $('Validate and Prepare').first().json.hr_email }}"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "74df983b-8f5b-49ab-8a98-146599c95e2a",
+      "name": "Book Day 1 Orientation",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        3640,
+        180
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "hr@yourcompany.com",
+          "cachedResultName": "hr@yourcompany.com"
+        },
+        "start": "={{ $('Validate and Prepare').first().json.orientation_start }}",
+        "end": "={{ $('Validate and Prepare').first().json.orientation_end }}",
+        "useDefaultReminders": true,
+        "additionalFields": {
+          "summary": "=Day 1 Orientation: {{ $('Validate and Prepare').first().json.name }} ({{ $('Validate and Prepare').first().json.job_title }})",
+          "description": "=Welcome {{ $('Validate and Prepare').first().json.name }} to {{ $('Validate and Prepare').first().json.department }}.\n\nAgenda\n1. Welcome and introductions (HR, manager, buddy)\n2. Company overview, values and org chart\n3. Policies: leave, attendance, POSH, information security\n4. Laptop handover and account login check\n5. First-week plan with the manager\n\nEmployee ID: {{ $('Validate and Prepare').first().json.employee_id }}",
+          "attendees": [
+            "={{ [$('Validate and Prepare').first().json.email, $('Validate and Prepare').first().json.manager_email, $('Validate and Prepare').first().json.buddy_email, $('Validate and Prepare').first().json.hr_email].join(',') }}"
+          ],
+          "location": "={{ $('Validate and Prepare').first().json.location }}",
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          },
+          "sendUpdates": "all"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "497206e6-6c56-4750-a3f9-1c6f2ce75557",
+      "name": "Book Manager Welcome 1:1",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        3900,
+        180
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "hr@yourcompany.com",
+          "cachedResultName": "hr@yourcompany.com"
+        },
+        "start": "={{ $('Validate and Prepare').first().json.one_on_one_start }}",
+        "end": "={{ $('Validate and Prepare').first().json.one_on_one_end }}",
+        "useDefaultReminders": true,
+        "additionalFields": {
+          "summary": "=Welcome 1:1: {{ $('Validate and Prepare').first().json.manager_name }} and {{ $('Validate and Prepare').first().json.name }}",
+          "description": "Talk through the role, first-week goals, the 30-60-90 day plan and how the team works.",
+          "attendees": [
+            "={{ [$('Validate and Prepare').first().json.email, $('Validate and Prepare').first().json.manager_email].join(',') }}"
+          ],
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          },
+          "sendUpdates": "all"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "9fdc7cbf-b996-4a70-a118-2e39af619a17",
+      "name": "Email IT Provisioning Request",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4160,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Validate and Prepare').first().json.it_email }}",
+        "subject": "=IT setup needed: {{ $('Validate and Prepare').first().json.name }} joins {{ $('Validate and Prepare').first().json.joining_pretty }} ({{ $('Validate and Prepare').first().json.employee_id }})",
+        "emailType": "html",
+        "message": "={{ (() => { const h = $('Validate and Prepare').first().json; const p = $('Plan Summary').first().json; return '<div style=\"font-family:Arial,sans-serif;font-size:14px\"><p>Hi IT team,</p><p>A new employee joins on <b>' + h.joining_pretty + '</b>. Please have everything ready before ' + h.reporting_time_pretty + ' that day.</p><table style=\"font-size:14px\"><tr><td style=\"padding:2px 12px 2px 0\"><b>Name</b></td><td>' + h.name + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Employee ID</b></td><td>' + h.employee_id + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Role</b></td><td>' + h.job_title + ', ' + h.department + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Proposed work email</b></td><td>' + h.work_email + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Laptop</b></td><td>' + h.laptop + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Work mode</b></td><td>' + h.work_mode + ' at ' + h.location + '</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Manager</b></td><td>' + h.manager_name + ' (' + h.manager_email + ')</td></tr><tr><td style=\"padding:2px 12px 2px 0\"><b>Notes</b></td><td>' + (h.notes || 'None').replace(/[<>]/g, '') + '</td></tr></table><p><b>Your tasks</b></p>' + p.it_table + '<p>Each task has a due date. You will get a reminder with a one-click Mark done link when it is due.</p><p>Thanks,<br>People Team</p></div>'; })() }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Validate and Prepare').first().json.company_name }} People Team",
+          "ccList": "={{ $('Validate and Prepare').first().json.hr_email }}"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "ccb6a1ba-e82d-4fb9-834d-a67b63a569aa",
+      "name": "Email Manager and Buddy Brief",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4420,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Validate and Prepare').first().json.manager_email }}",
+        "subject": "={{ $('Validate and Prepare').first().json.name }} joins your team on {{ $('Validate and Prepare').first().json.joining_pretty }}",
+        "emailType": "html",
+        "message": "={{ (() => { const h = $('Validate and Prepare').first().json; const p = $('Plan Summary').first().json; return '<div style=\"font-family:Arial,sans-serif;font-size:14px\"><p>Hi ' + h.manager_name + ' and ' + h.buddy_name + ',</p><p><b>' + h.name + '</b> joins as <b>' + h.job_title + '</b> on <b>' + h.joining_pretty + '</b> (' + h.work_mode + ', ' + h.location + '). ' + h.buddy_name + ' is the onboarding buddy.</p><p>Calendar invites are on the way for the ' + h.orientation_pretty + ' Day 1 orientation and the ' + h.one_on_one_pretty + ' welcome 1:1.</p><p><b>Your onboarding tasks</b></p>' + p.manager_table + '<p>A great first week usually has: a clear first task, a team lunch, access that works on Day 1, and a check-in on Day 7. You will get reminders as each task falls due.</p><p>Thanks,<br>People Team, ' + h.company_name + '</p></div>'; })() }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Validate and Prepare').first().json.company_name }} People Team",
+          "ccList": "={{ $('Validate and Prepare').first().json.buddy_email }}"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "fe2be263-ba87-4c3d-b269-ee4fdabdc4f5",
+      "name": "Update Employee Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4680,
+        180
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Employee ID": "={{ $('Validate and Prepare').first().json.employee_id }}",
+            "Tasks created": "={{ $('Plan Summary').first().json.task_count }}",
+            "Orientation event": "={{ $('Book Day 1 Orientation').first().json.htmlLink ?? 'Not created: check calendar' }}"
+          },
+          "matchingColumns": [
+            "Employee ID"
+          ],
+          "schema": [
+            {
+              "id": "Employee ID",
+              "displayName": "Employee ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tasks created",
+              "displayName": "Tasks created",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Orientation event",
+              "displayName": "Orientation event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "90abd53b-06e1-4cb7-a792-8bfc816b10fc",
+      "name": "Telegram Summary to HR",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4940,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Validate and Prepare').first().json.hr_chat_id }}",
+        "text": "={{ (() => { const h = $('Validate and Prepare').first().json; const p = $('Plan Summary').first().json; const e = s => String(s ?? '').replace(/[<>&]/g, ' '); const cal = $('Book Day 1 Orientation').first().json.htmlLink ? 'booked' : 'FAILED, book manually'; return '<b>Onboarding started: ' + e(h.name) + '</b>\\n' + e(h.job_title) + ', ' + e(h.department) + '\\nJoins ' + h.joining_pretty + ' (' + h.days_to_join + ' days)\\nManager ' + e(h.manager_name) + ', buddy ' + e(h.buddy_name) + '\\nID ' + h.employee_id + '\\n\\nTasks created: ' + p.task_count + ' (' + p.by_owner + ')' + (p.short_notice_count ? '\\nShort notice: ' + p.short_notice_count + ' tasks are due today' : '') + '\\nOrientation invite: ' + cal + '\\nEmails sent to new hire, IT, manager and buddy.'; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "bc382774-27f9-4265-9893-053569fb0d18",
+      "name": "Show Onboarding Started",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        5200,
+        180
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "=Onboarding started for {{ $('Validate and Prepare').first().json.name }}",
+        "completionMessage": "=Employee ID {{ $('Validate and Prepare').first().json.employee_id }}. {{ $('Plan Summary').first().json.task_count }} onboarding tasks were created with owners and due dates. The welcome email, calendar invites, IT request and manager brief have been sent.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "8aa82e0e-e091-4a6d-ac93-b9bd3c8bc368",
+      "name": "Show What to Fix",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1040,
+        540
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Please fix these details",
+        "completionMessage": "={{ $('Validate and Prepare').first().json.error_text }} Go back, correct the form and submit again. Nothing was saved.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "New Hire Form": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Validate and Prepare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Prepare": {
+      "main": [
+        [
+          {
+            "node": "Details Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Details Valid?": {
+      "main": [
+        [
+          {
+            "node": "Check Existing Employee",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show What to Fix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Existing Employee": {
+      "main": [
+        [
+          {
+            "node": "Already Onboarding?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Onboarding?": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Duplicate Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Employee Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Duplicate Blocked": {
+      "main": [
+        [
+          {
+            "node": "Show Already Onboarding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Employee Record": {
+      "main": [
+        [
+          {
+            "node": "Save to Employees Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Employees Sheet": {
+      "main": [
+        [
+          {
+            "node": "Get Checklist Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Checklist Template": {
+      "main": [
+        [
+          {
+            "node": "Build Task Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Task Plan": {
+      "main": [
+        [
+          {
+            "node": "Save to Tasks Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Tasks Sheet": {
+      "main": [
+        [
+          {
+            "node": "Plan Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Summary": {
+      "main": [
+        [
+          {
+            "node": "AI Personal Welcome Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Personal Welcome Note": {
+      "main": [
+        [
+          {
+            "node": "Send Welcome Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Personal Welcome Note",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Welcome Email": {
+      "main": [
+        [
+          {
+            "node": "Book Day 1 Orientation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Day 1 Orientation": {
+      "main": [
+        [
+          {
+            "node": "Book Manager Welcome 1:1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Manager Welcome 1:1": {
+      "main": [
+        [
+          {
+            "node": "Email IT Provisioning Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email IT Provisioning Request": {
+      "main": [
+        [
+          {
+            "node": "Email Manager and Buddy Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Manager and Buddy Brief": {
+      "main": [
+        [
+          {
+            "node": "Update Employee Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Employee Row": {
+      "main": [
+        [
+          {
+            "node": "Telegram Summary to HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Summary to HR": {
+      "main": [
+        [
+          {
+            "node": "Show Onboarding Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [
+    {
+      "id": "f3d1c00e-ca90-4487-ba38-d504e144bcb0",
+      "name": "Validate the request",
+      "nodeNames": [
+        "Settings",
+        "Validate and Prepare",
+        "Details Valid?"
+      ],
+      "description": "Reads settings, checks emails, phone, weekday joining date and roles, and builds the employee ID"
+    },
+    {
+      "id": "f654bef5-9b1f-45ef-ae20-2c41aecb238f",
+      "name": "Duplicate check",
+      "nodeNames": [
+        "Check Existing Employee",
+        "Already Onboarding?"
+      ],
+      "description": "Same personal email already in Employees? Block it and tell HR"
+    },
+    {
+      "id": "f6647e28-00cf-4d8f-9ed1-a755327de5fd",
+      "name": "Employee record and task plan",
+      "nodeNames": [
+        "Employee Record",
+        "Save to Employees Sheet",
+        "Get Checklist Template",
+        "Build Task Plan",
+        "Save to Tasks Sheet",
+        "Plan Summary"
+      ],
+      "description": "Saves the employee and turns the Checklist Template into dated tasks with owners"
+    },
+    {
+      "id": "8bacdde1-e427-49b9-b84e-e5d5c795678f",
+      "name": "Welcome pack",
+      "nodeNames": [
+        "AI Personal Welcome Note",
+        "OpenAI Model",
+        "Send Welcome Email",
+        "Book Day 1 Orientation",
+        "Book Manager Welcome 1:1"
+      ],
+      "description": "AI welcome note plus fixed joining facts, Day 1 orientation and manager 1:1 invites"
+    },
+    {
+      "id": "d91dd470-a158-4c66-96e4-de118684c665",
+      "name": "Notify the team",
+      "nodeNames": [
+        "Email IT Provisioning Request",
+        "Email Manager and Buddy Brief",
+        "Update Employee Row",
+        "Telegram Summary to HR"
+      ],
+      "description": "IT provisioning request, manager and buddy brief, sheet update and Telegram summary to HR"
+    }
+  ]
+}

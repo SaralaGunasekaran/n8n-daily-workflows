@@ -1,0 +1,837 @@
+{
+  "name": "Day 11: Onboarding 4 - Check-in Survey & AI Risk Alert",
+  "nodes": [
+    {
+      "id": "d262676b-f155-4f54-975c-a851f563bcf3",
+      "name": "Check-in Survey Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "How is your onboarding going?",
+        "formDescription": "Two minutes, six questions. Please be honest: your answers go only to the People Team and help us fix problems early.",
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "employee_id"
+            },
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "milestone"
+            },
+            {
+              "fieldLabel": "Overall, how is your experience so far?",
+              "fieldName": "overall",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "5 - Excellent"
+                  },
+                  {
+                    "option": "4 - Good"
+                  },
+                  {
+                    "option": "3 - Okay"
+                  },
+                  {
+                    "option": "2 - Not great"
+                  },
+                  {
+                    "option": "1 - Poor"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Is your role and what is expected of you clear?",
+              "fieldName": "role_clarity",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Very clear"
+                  },
+                  {
+                    "option": "Somewhat clear"
+                  },
+                  {
+                    "option": "Not clear"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Do you have all the tools, access and equipment you need?",
+              "fieldName": "tools",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Yes"
+                  },
+                  {
+                    "option": "Partly"
+                  },
+                  {
+                    "option": "No"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "How supported do you feel by your manager?",
+              "fieldName": "manager_support",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "5 - Excellent"
+                  },
+                  {
+                    "option": "4 - Good"
+                  },
+                  {
+                    "option": "3 - Okay"
+                  },
+                  {
+                    "option": "2 - Not great"
+                  },
+                  {
+                    "option": "1 - Poor"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "What is going well?",
+              "fieldName": "going_well",
+              "fieldType": "textarea",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "What is not going well, or what would help you?",
+              "fieldName": "needs_help",
+              "fieldType": "textarea",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Would you like a private call with HR?",
+              "fieldName": "hr_call",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "No"
+                  },
+                  {
+                    "option": "Yes"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "onboarding-checkin",
+          "appendAttribution": false,
+          "buttonLabel": "Send feedback"
+        }
+      }
+    },
+    {
+      "id": "221e7b3b-81d4-4f26-a471-be9afe1b8afb",
+      "name": "Find Employee",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Employee ID",
+              "lookupValue": "={{ String($json.employee_id ?? '').trim().toUpperCase() || 'NO-ID' }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "27646988-dce1-4b35-bde9-5206f4a43745",
+      "name": "Find Earlier Response",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Check-ins"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Employee ID",
+              "lookupValue": "={{ String($('Check-in Survey Form').first().json.employee_id ?? '').trim().toUpperCase() || 'NO-ID' }}"
+            },
+            {
+              "lookupColumn": "Milestone",
+              "lookupValue": "={{ String($('Check-in Survey Form').first().json.milestone ?? '').trim() || 'NONE' }}"
+            }
+          ]
+        },
+        "combineFilters": "AND",
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "c0429e6c-ffd0-4159-8553-3f0fbba42b64",
+      "name": "Check and Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const f = $('Check-in Survey Form').first().json;\nconst emp = $('Find Employee').first().json;\nconst prev = $('Find Earlier Response').first().json;\nconst milestone = String(f.milestone || '').trim();\nlet reason = '';\nif (!emp['Employee ID']) reason = 'not_found';\nelse if (!/^Day (7|30|60|90)$/.test(milestone)) reason = 'bad_milestone';\nelse if (prev['Check-in ID']) reason = 'already';\nconst num = v => parseInt(String(v || '0'), 10) || 0;\nconst overall = num(f.overall);\nconst support = num(f.manager_support);\nconst flags = [];\nif (overall && overall <= 2) flags.push('low overall rating');\nif (support && support <= 2) flags.push('low manager support');\nif (f.tools === 'No') flags.push('missing tools or access');\nif (f.role_clarity === 'Not clear') flags.push('role not clear');\nif (f.hr_call === 'Yes') flags.push('asked for an HR call');\nconst ruleRisk = (overall && overall <= 2 && support && support <= 2) || flags.length >= 3 ? 'High' : flags.length ? 'Medium' : 'Low';\nreturn [{ json: {\n  ok: reason === '',\n  reason,\n  employee_id: emp['Employee ID'] || '',\n  name: emp['Full name'] || '',\n  first_name: String(emp['Full name'] || '').split(' ')[0],\n  job_title: emp['Job title'] || '',\n  department: emp['Department'] || '',\n  manager_name: emp['Manager name'] || '',\n  milestone,\n  overall, support,\n  role_clarity: f.role_clarity || '',\n  tools: f.tools || '',\n  going_well: String(f.going_well || '').trim().slice(0, 2000),\n  needs_help: String(f.needs_help || '').trim().slice(0, 2000),\n  hr_call: f.hr_call || 'No',\n  flags: flags.join(', '),\n  rule_risk: ruleRisk,\n  prev_date: prev['Submitted At'] || '',\n  hr_chat_id: 'YOUR_TELEGRAM_CHAT_ID'\n} }];"
+      }
+    },
+    {
+      "id": "8aa1b109-9c5f-4221-952c-11c7b610e951",
+      "name": "Valid Response?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "00abe1ef-6625-49a0-8464-d7937f17be2a",
+      "name": "AI Read Feedback",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "text": "=New employee: {{ $json.name }}, {{ $json.job_title }}, {{ $json.department }}\nMilestone: {{ $json.milestone }}\nOverall experience (1-5): {{ $json.overall }}\nRole clarity: {{ $json.role_clarity }}\nTools and access: {{ $json.tools }}\nManager support (1-5): {{ $json.support }}\nWants a private HR call: {{ $json.hr_call }}\nGoing well: {{ $json.going_well || '(blank)' }}\nNot going well or needs: {{ $json.needs_help || '(blank)' }}",
+        "schemaType": "fromAttributes",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "sentiment",
+              "type": "string",
+              "description": "Positive, Neutral or Negative",
+              "required": true
+            },
+            {
+              "name": "risk_level",
+              "type": "string",
+              "description": "Early attrition risk: Low, Medium or High",
+              "required": true
+            },
+            {
+              "name": "summary",
+              "type": "string",
+              "description": "One or two sentences for HR summarising how the new joiner is doing",
+              "required": true
+            },
+            {
+              "name": "key_concerns",
+              "type": "string",
+              "description": "Comma-separated concrete concerns, or None",
+              "required": true
+            },
+            {
+              "name": "suggested_action",
+              "type": "string",
+              "description": "One specific next step for HR in one sentence",
+              "required": true
+            }
+          ]
+        },
+        "options": {
+          "systemPromptTemplate": "You are an experienced HR business partner reviewing a new joiner onboarding check-in. Judge only what is written. High risk means signs the person may leave or is unhappy: very low ratings, conflict with manager, unclear role, talk of quitting, harassment or health concerns. Medium means a fixable problem such as missing access or unclear goals. Low means things are fine. If the employee mentions harassment, discrimination or safety, set risk_level High and suggest a confidential HR conversation the same day, never routing it through the manager. Keep the language neutral and respectful."
+        }
+      }
+    },
+    {
+      "id": "17392071-2021-4a6f-a8e4-8cc101ee5575",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1300,
+        180
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4.1-mini"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "4a7d8ae4-e748-4679-b8a7-bcc22fedec79",
+      "name": "Check-in Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "Check-in ID",
+              "value": "=CHK-{{ $now.toFormat('yyMMddHHmmss') }}",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "Submitted At",
+              "value": "={{ $now.setZone('Asia/Kolkata').toFormat('dd LLL yyyy, h:mm a') }}",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "Employee ID",
+              "value": "={{ $('Check and Score').first().json.employee_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "Employee name",
+              "value": "={{ $('Check and Score').first().json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "Milestone",
+              "value": "={{ $('Check and Score').first().json.milestone }}",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "Overall rating",
+              "value": "={{ $('Check and Score').first().json.overall }}",
+              "type": "number"
+            },
+            {
+              "id": "c7",
+              "name": "Role clarity",
+              "value": "={{ $('Check and Score').first().json.role_clarity }}",
+              "type": "string"
+            },
+            {
+              "id": "c8",
+              "name": "Tools access",
+              "value": "={{ $('Check and Score').first().json.tools }}",
+              "type": "string"
+            },
+            {
+              "id": "c9",
+              "name": "Manager support",
+              "value": "={{ $('Check and Score').first().json.support }}",
+              "type": "number"
+            },
+            {
+              "id": "c10",
+              "name": "Going well",
+              "value": "={{ $('Check and Score').first().json.going_well }}",
+              "type": "string"
+            },
+            {
+              "id": "c11",
+              "name": "Needs help",
+              "value": "={{ $('Check and Score').first().json.needs_help }}",
+              "type": "string"
+            },
+            {
+              "id": "c12",
+              "name": "AI sentiment",
+              "value": "={{ $json.output?.sentiment ?? 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "c13",
+              "name": "Risk level",
+              "value": "={{ (() => { const rank = { Low: 1, Medium: 2, High: 3 }; const ai = String($json.output?.risk_level ?? 'Low').trim(); const rule = $('Check and Score').first().json.rule_risk; return (rank[ai] || 1) >= rank[rule] ? (rank[ai] ? ai : 'Low') : rule; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "c14",
+              "name": "AI summary",
+              "value": "={{ $json.output?.summary ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c15",
+              "name": "Suggested action",
+              "value": "={{ $json.output?.suggested_action ?? '' }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3bf517c9-a6b2-4b0d-a465-021bcc8592ac",
+      "name": "Save to Check-ins Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1820,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Check-ins"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "c853ea77-bf97-4103-9cbd-77827f1a2d59",
+      "name": "Update Employee Pulse",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2080,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Employee ID": "={{ $('Check-in Record').first().json['Employee ID'] }}",
+            "Last check-in": "={{ $('Check-in Record').first().json.Milestone }} on {{ $('Check-in Record').first().json['Submitted At'] }}",
+            "Check-in sentiment": "={{ $('Check-in Record').first().json['AI sentiment'] }}",
+            "Risk level": "={{ $('Check-in Record').first().json['Risk level'] }}"
+          },
+          "matchingColumns": [
+            "Employee ID"
+          ],
+          "schema": [
+            {
+              "id": "Employee ID",
+              "displayName": "Employee ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last check-in",
+              "displayName": "Last check-in",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Check-in sentiment",
+              "displayName": "Check-in sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Risk level",
+              "displayName": "Risk level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "eef19d21-a4dd-4667-8618-99ef81acd053",
+      "name": "Telegram Check-in to HR",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2340,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Check and Score').first().json.hr_chat_id }}",
+        "text": "={{ (() => { const r = $('Check-in Record').first().json; const c = $('Check and Score').first().json; const e = s => String(s ?? '').replace(/[<>&]/g, ' '); const head = r['Risk level'] === 'High' ? '<b>URGENT: new joiner at risk</b>' : r['Risk level'] === 'Medium' ? '<b>Attention: check-in needs follow-up</b>' : '<b>Check-in received</b>'; return head + '\\n' + e(r['Employee name']) + ', ' + e(c.job_title) + ' | ' + r.Milestone + '\\nOverall ' + r['Overall rating'] + '/5, manager support ' + r['Manager support'] + '/5, role ' + e(r['Role clarity']) + ', tools ' + e(r['Tools access']) + '\\nRisk: <b>' + r['Risk level'] + '</b> | Sentiment: ' + e(r['AI sentiment']) + (c.flags ? '\\nFlags: ' + e(c.flags) : '') + '\\n\\n' + e(r['AI summary']) + '\\n\\nSuggested action: ' + e(r['Suggested action']) + (c.hr_call === 'Yes' ? '\\n\\n<b>Asked for a private HR call.</b>' : ''); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "e23fb908-cf6e-4ae0-b719-4ac0edd68bb8",
+      "name": "Show Thank You",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2600,
+        0
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "=Thank you, {{ $('Check and Score').first().json.first_name }}",
+        "completionMessage": "={{ $('Check and Score').first().json.hr_call === 'Yes' ? 'Your feedback has reached the People Team. Someone from HR will contact you privately within one working day.' : 'Your feedback has reached the People Team. We read every response and will follow up if anything needs fixing.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "f02ac2ef-7a1e-445a-86d5-47cdd7174b1e",
+      "name": "Show Problem",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1300,
+        360
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "={{ $('Check and Score').first().json.reason === 'already' ? 'Already submitted' : 'Link not recognised' }}",
+        "completionMessage": "={{ $('Check and Score').first().json.reason === 'already' ? 'You already shared your ' + $('Check and Score').first().json.milestone + ' feedback on ' + $('Check and Score').first().json.prev_date + '. Thank you! If something has changed, just reply to the check-in email.' : 'Please open the check-in link from your email again. If it still fails, reply to that email and the People Team will help.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Check-in Survey Form": {
+      "main": [
+        [
+          {
+            "node": "Find Employee",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Employee": {
+      "main": [
+        [
+          {
+            "node": "Find Earlier Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Earlier Response": {
+      "main": [
+        [
+          {
+            "node": "Check and Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check and Score": {
+      "main": [
+        [
+          {
+            "node": "Valid Response?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Response?": {
+      "main": [
+        [
+          {
+            "node": "AI Read Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Read Feedback": {
+      "main": [
+        [
+          {
+            "node": "Check-in Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Read Feedback",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check-in Record": {
+      "main": [
+        [
+          {
+            "node": "Save to Check-ins Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Check-ins Sheet": {
+      "main": [
+        [
+          {
+            "node": "Update Employee Pulse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Employee Pulse": {
+      "main": [
+        [
+          {
+            "node": "Telegram Check-in to HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Check-in to HR": {
+      "main": [
+        [
+          {
+            "node": "Show Thank You",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [
+    {
+      "id": "90330c6e-2604-4270-a9e9-5fb5720d5740",
+      "name": "Check the response",
+      "nodeNames": [
+        "Find Employee",
+        "Find Earlier Response",
+        "Check and Score",
+        "Valid Response?"
+      ],
+      "description": "Finds the employee, blocks unknown links and repeat answers, scores rule-based risk flags"
+    },
+    {
+      "id": "308e3df4-7f78-4664-916d-c3769fcbe0c2",
+      "name": "AI risk review",
+      "nodeNames": [
+        "AI Read Feedback",
+        "OpenAI Model",
+        "Check-in Record"
+      ],
+      "description": "AI reads the answers for sentiment, risk and a next step. Final risk is the higher of AI and rules"
+    },
+    {
+      "id": "4b289645-abb0-4a4a-bbcd-0bae48494e06",
+      "name": "Record and alert",
+      "nodeNames": [
+        "Save to Check-ins Sheet",
+        "Update Employee Pulse",
+        "Telegram Check-in to HR"
+      ],
+      "description": "Saves the check-in, updates the employee pulse and alerts HR on Telegram (never the manager)"
+    }
+  ]
+}

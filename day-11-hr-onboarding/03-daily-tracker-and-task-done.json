@@ -1,0 +1,983 @@
+{
+  "name": "Day 11: Onboarding 3 - Daily Tracker & Task Done",
+  "nodes": [
+    {
+      "id": "9cd001e0-0c5d-4aad-936b-601459224e13",
+      "name": "Every Weekday 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "54c0e27c-cdef-4009-be68-da5540a499b0",
+      "name": "Tracker Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "t1",
+              "name": "company_name",
+              "value": "Sarven Apps",
+              "type": "string"
+            },
+            {
+              "id": "t2",
+              "name": "hr_email",
+              "value": "hr@yourcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "t3",
+              "name": "hr_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "t4",
+              "name": "base_url",
+              "value": "https://your-n8n.example.com",
+              "type": "string"
+            },
+            {
+              "id": "t5",
+              "name": "reporting_time",
+              "value": "9:30 AM",
+              "type": "string"
+            },
+            {
+              "id": "t6",
+              "name": "escalate_after_days",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "t7",
+              "name": "sheet_url",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d7bf7148-c7eb-472b-8b5a-7152116069b8",
+      "name": "Read Employees",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "93f07f8a-c70f-444d-a9fd-93e2e1b7c813",
+      "name": "Read Tasks",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tasks"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "2e855b7c-cbba-43ac-b28f-0b86769ab783",
+      "name": "Plan Today's Actions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = $('Tracker Settings').first().json;\nconst zone = 'Asia/Kolkata';\nconst today = DateTime.now().setZone(zone).startOf('day');\nconst emps = $('Read Employees').all().map(i => i.json).filter(e => e['Employee ID']);\nconst tasks = $('Read Tasks').all().map(i => i.json).filter(t => t['Task ID']);\nconst empById = Object.fromEntries(emps.map(e => [e['Employee ID'], e]));\nconst inactive = st => /withdrawn|complete/i.test(String(st || ''));\nconst esc = x => String(x ?? '').replace(/[<>&]/g, ' ');\nconst td = 'style=\"padding:4px 10px;border:1px solid #ddd\"';\nconst wrap = (body) => '<div style=\"font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111\">' + body + '</div>';\nconst nextBizDay = d => { let x = d.plus({ days: 1 }); while (x.weekday > 5) x = x.plus({ days: 1 }); return x; };\nconst toWeekday = d => { let x = d; while (x.weekday > 5) x = x.plus({ days: 1 }); return x; };\nconst out = [];\n\n// 1. Task reminders, one email per owner\nconst open = tasks\n  .filter(t => !/^(done|skipped)$/i.test(String(t.Status || '').trim()))\n  .filter(t => { const e = empById[t['Employee ID']]; return !e || !inactive(e.Status); })\n  .map(t => ({ ...t, due: DateTime.fromISO(String(t['Due date']), { zone }).startOf('day') }))\n  .filter(t => t.due.isValid && t.due <= today)\n  .map(t => ({ ...t, overdue: Math.round(today.diff(t.due, 'days').days) }));\nconst byOwner = {};\nopen.forEach(t => { const k = String(t['Owner email'] || s.hr_email).trim().toLowerCase(); (byOwner[k] = byOwner[k] || []).push(t); });\nObject.entries(byOwner).forEach(([email, list]) => {\n  list.sort((a, b) => b.overdue - a.overdue);\n  const late = list.filter(t => t.overdue > 0).length;\n  const rows = list.map(t => '<tr><td ' + td + '>' + esc(t.Task) + '</td><td ' + td + '>' + esc(t['Employee name']) + '</td><td ' + td + '>' + t.due.toFormat('ccc d LLL') + '</td><td ' + td + '>' + (t.overdue > 0 ? '<b style=\"color:#b91c1c\">' + t.overdue + ' days late</b>' : 'Due today') + '</td><td ' + td + '><a href=\"' + s.base_url + '/form/onboarding-task-done?task_id=' + encodeURIComponent(t['Task ID']) + '\">Mark done</a></td></tr>').join('');\n  out.push({ json: {\n    action: 'email', kind: 'task_reminder', to: email,\n    subject: 'Onboarding tasks for you today: ' + list.length + (late ? ' (' + late + ' overdue)' : ''),\n    html: wrap('<p>Hello,</p><p>These onboarding tasks need your action. Click <b>Mark done</b> once a task is complete, so nobody chases you for it again.</p><table style=\"border-collapse:collapse;font-size:14px\"><tr style=\"background:#f3f4f6\"><th ' + td + '>Task</th><th ' + td + '>New joiner</th><th ' + td + '>Due</th><th ' + td + '>Status</th><th ' + td + '></th></tr>' + rows + '</table><p>Thank you,<br>People Team, ' + s.company_name + '</p>')\n  } });\n});\n\n// 2. Employee lifecycle: eve-of-joining note, document chasers, check-in surveys, status changes\nconst joinersToday = [], joiningSoon = [], docsLate = [];\nemps.forEach(e => {\n  if (inactive(e.Status)) return;\n  const join = DateTime.fromISO(String(e['Joining date']), { zone }).startOf('day');\n  if (!join.isValid) return;\n  const d = Math.round(join.diff(today, 'days').days);\n  const first = String(e['Full name'] || '').split(' ')[0];\n  const docsPending = /^pending/i.test(String(e['Docs status'] || 'Pending'));\n  const docsLink = s.base_url + '/form/onboarding-documents?employee_id=' + e['Employee ID'];\n  const sent = String(e['Check-ins sent'] || '');\n  let newSent = sent;\n  let newStatus = e.Status;\n\n  if (join.equals(nextBizDay(today))) {\n    out.push({ json: {\n      action: 'email', kind: 'eve_of_joining', to: e['Personal email'],\n      subject: 'See you tomorrow, ' + first + '! Your Day 1 checklist',\n      html: wrap('<p>Dear ' + esc(first) + ',</p><p>We are excited to welcome you tomorrow, <b>' + join.toFormat('cccc, d LLLL') + '</b>.</p><ul><li>Reporting time: <b>' + s.reporting_time + '</b></li><li>Location: ' + esc(e.Location) + ' (' + esc(e['Work mode']) + ')</li><li>Ask for: ' + esc(e['Manager name']) + ' (manager) or ' + esc(e['Buddy name']) + ' (buddy)</li></ul><p><b>Please bring</b>: original ID proof, PAN card, two passport-size photos and a cancelled cheque for payroll.</p>' + (docsPending ? '<p style=\"color:#b91c1c\"><b>Your joining documents are still pending.</b> Please upload them today: <a href=\"' + docsLink + '\">Submit documents</a></p>' : '') + '<p>See you soon,<br>People Team, ' + s.company_name + '</p>')\n    } });\n  }\n  if (d === 0) joinersToday.push(e);\n  if (d <= 0 && /^pre/i.test(String(e.Status || 'Pre-boarding'))) newStatus = 'Active';\n  if (d > 0 && d <= 7) joiningSoon.push({ e, d });\n  if (docsPending && d > 1 && d <= 5) {\n    out.push({ json: {\n      action: 'email', kind: 'docs_reminder', to: e['Personal email'],\n      subject: 'Reminder: please upload your joining documents',\n      html: wrap('<p>Dear ' + esc(first) + ',</p><p>You join us in ' + d + ' days. We have not received your joining documents yet. It takes 2 minutes:</p><p><a href=\"' + docsLink + '\" style=\"background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block\">Submit my joining documents</a></p><p>Reply to this email if anything is unclear.</p><p>Regards,<br>People Team, ' + s.company_name + '</p>')\n    } });\n  }\n  if (docsPending && d <= 2) docsLate.push({ e, d });\n  [7, 30, 60, 90].forEach(n => {\n    const label = 'Day ' + n;\n    const due = toWeekday(join.plus({ days: n }));\n    if (today >= due && today <= due.plus({ days: 4 }) && !newSent.includes(label)) {\n      const link = s.base_url + '/form/onboarding-checkin?employee_id=' + e['Employee ID'] + '&milestone=' + encodeURIComponent(label);\n      out.push({ json: {\n        action: 'email', kind: 'checkin', to: e['Personal email'],\n        subject: first + ', how is it going? Your ' + label + ' check-in (2 minutes)',\n        html: wrap('<p>Hi ' + esc(first) + ',</p><p>You have completed ' + n + ' days with us. We would love to hear how it is going, honestly. Your answers go to the People Team and help us support you better.</p><p><a href=\"' + link + '\" style=\"background:#16a34a;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block\">Share my ' + label + ' feedback</a></p><p>Thank you,<br>People Team, ' + s.company_name + '</p>')\n      } });\n      newSent = newSent ? newSent + ', ' + label : label;\n    }\n  });\n  if (d <= -91 && !/complete/i.test(String(e.Status))) newStatus = 'Onboarding complete';\n  if (newSent !== sent || newStatus !== e.Status) {\n    out.push({ json: { action: 'row_update', employee_id: e['Employee ID'], status: newStatus, checkins_sent: newSent } });\n  }\n});\n\n// 3. One Telegram digest for HR\nconst late = open.filter(t => t.overdue >= s.escalate_after_days).sort((a, b) => b.overdue - a.overdue);\nif (joinersToday.length || joiningSoon.length || late.length || docsLate.length) {\n  const lines = ['<b>Onboarding digest, ' + today.toFormat('ccc d LLL') + '</b>'];\n  if (joinersToday.length) lines.push('', '<b>Joining today</b>', ...joinersToday.map(e => '- ' + esc(e['Full name']) + ', ' + esc(e['Job title'])));\n  if (joiningSoon.length) lines.push('', '<b>Joining in the next 7 days</b>', ...joiningSoon.sort((a, b) => a.d - b.d).map(x => '- ' + esc(x.e['Full name']) + ' in ' + x.d + ' days'));\n  if (docsLate.length) lines.push('', '<b>Documents still missing</b>', ...docsLate.map(x => '- ' + esc(x.e['Full name']) + (x.d < 0 ? ' (already joined)' : x.d === 0 ? ' (joins today)' : ' (joins in ' + x.d + ' days)')));\n  if (late.length) lines.push('', '<b>Overdue ' + s.escalate_after_days + '+ days: ' + late.length + ' tasks</b>', ...late.slice(0, 12).map(t => '- ' + esc(t.Task) + ' | ' + esc(t['Owner role']) + ' | ' + esc(t['Employee name']) + ' | ' + t.overdue + 'd late'), late.length > 12 ? '...and ' + (late.length - 12) + ' more' : '');\n  lines.push('', 'Tracker: ' + s.sheet_url);\n  out.push({ json: { action: 'hr_digest', text: lines.filter(x => x !== undefined).join('\\n') } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "d44421b4-ea7d-4120-ad5f-3e4fbeff7a25",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Email",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "email"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Sheet update",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "row_update"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "HR digest",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "hr_digest"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f3e8928e-6b97-4073-a978-7c07a0b83253",
+      "name": "Send Reminder Emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Tracker Settings').first().json.company_name }} People Team",
+          "replyTo": "={{ $('Tracker Settings').first().json.hr_email }}"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "b2c2ffff-1f0f-4f5e-818a-af5a66feac85",
+      "name": "Update Employee Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1560,
+        180
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Employee ID": "={{ $json.employee_id }}",
+            "Status": "={{ $json.status }}",
+            "Check-ins sent": "={{ $json.checkins_sent }}"
+          },
+          "matchingColumns": [
+            "Employee ID"
+          ],
+          "schema": [
+            {
+              "id": "Employee ID",
+              "displayName": "Employee ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Check-ins sent",
+              "displayName": "Check-ins sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "32d1b071-f32d-4521-955a-ef2235740ebd",
+      "name": "Telegram Digest to HR",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Tracker Settings').first().json.hr_chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "99ea29ec-3b10-4f59-a70e-96e2d6e8ab92",
+      "name": "Mark Task Done Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        720
+      ],
+      "parameters": {
+        "formTitle": "Mark onboarding task as done",
+        "formDescription": "Confirm that you have completed this onboarding task. Add a short note if useful (for example the laptop serial number or the work email created).",
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "task_id"
+            },
+            {
+              "fieldLabel": "Note (optional)",
+              "fieldName": "note",
+              "fieldType": "textarea",
+              "requiredField": false
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "onboarding-task-done",
+          "appendAttribution": false,
+          "buttonLabel": "Confirm done"
+        }
+      }
+    },
+    {
+      "id": "ee340d0f-8185-4931-bb71-c8f6e39171d4",
+      "name": "Find Task",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        260,
+        720
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tasks"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Task ID",
+              "lookupValue": "={{ String($json.task_id ?? '').trim().toUpperCase() || 'NO-TASK' }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "8ee8b037-782e-4096-806f-7247511cb945",
+      "name": "Task State",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        520,
+        720
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Not found",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json['Task ID'] ?? '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "empty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Already done",
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json['Status'] ?? '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "Done"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Open"
+        }
+      }
+    },
+    {
+      "id": "2a30ae36-09a8-46df-8e0e-3a7f64452772",
+      "name": "Show Task Not Found",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        780,
+        720
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Task not found",
+        "completionMessage": "This link does not match any onboarding task. Please use the Mark done link from your latest reminder email.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "2bdec481-c94b-48c6-8f49-00d828fea2d3",
+      "name": "Show Already Done",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        780,
+        900
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Already marked done",
+        "completionMessage": "={{ $('Find Task').first().json.Task }} for {{ $('Find Task').first().json['Employee name'] }} was already completed on {{ $('Find Task').first().json['Completed at'] }}. Nothing else to do.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "68e862a3-7da5-4397-a051-4b1f0908ff4b",
+      "name": "Mark Task Done",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        780,
+        1080
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tasks"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Task ID": "={{ $('Find Task').first().json['Task ID'] }}",
+            "Status": "Done",
+            "Completed at": "={{ $now.setZone('Asia/Kolkata').toFormat('dd LLL yyyy, h:mm a') }}",
+            "Completion note": "={{ String($('Mark Task Done Form').first().json.note ?? '').trim() || 'Marked done from reminder email' }}"
+          },
+          "matchingColumns": [
+            "Task ID"
+          ],
+          "schema": [
+            {
+              "id": "Task ID",
+              "displayName": "Task ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Completed at",
+              "displayName": "Completed at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Completion note",
+              "displayName": "Completion note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "255395a0-6bb7-4253-bb6e-92479a0c43fa",
+      "name": "Document Verification Task?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        1080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Find Task').first().json.Task }}",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              },
+              "rightValue": "Verify documents"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "98eb3ef8-639c-4242-8442-ac40226ac956",
+      "name": "Set Docs Verified",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1300,
+        1080
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Employee Onboarding"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Employee ID": "={{ $('Find Task').first().json['Employee ID'] }}",
+            "Docs status": "Verified"
+          },
+          "matchingColumns": [
+            "Employee ID"
+          ],
+          "schema": [
+            {
+              "id": "Employee ID",
+              "displayName": "Employee ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Docs status",
+              "displayName": "Docs status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "995b1a49-2c7c-41a6-85d4-a2876a1a9a07",
+      "name": "Show Documents Verified",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1560,
+        1080
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Marked done. Documents verified.",
+        "completionMessage": "=Documents for {{ $('Find Task').first().json['Employee name'] }} are now marked Verified in the Employees sheet.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "2451370b-4795-4c07-8afd-5f6d3a6863b9",
+      "name": "Show Task Marked Done",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1300,
+        1260
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Marked done. Thank you!",
+        "completionMessage": "={{ $('Find Task').first().json.Task }} for {{ $('Find Task').first().json['Employee name'] }} is now complete in the onboarding tracker. You will not be reminded about it again.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Weekday 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Tracker Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tracker Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Employees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Employees": {
+      "main": [
+        [
+          {
+            "node": "Read Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Tasks": {
+      "main": [
+        [
+          {
+            "node": "Plan Today's Actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Today's Actions": {
+      "main": [
+        [
+          {
+            "node": "Route Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Action": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder Emails",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Employee Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Digest to HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Task Done Form": {
+      "main": [
+        [
+          {
+            "node": "Find Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Task": {
+      "main": [
+        [
+          {
+            "node": "Task State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task State": {
+      "main": [
+        [
+          {
+            "node": "Show Task Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Already Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Task Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Task Done": {
+      "main": [
+        [
+          {
+            "node": "Document Verification Task?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Verification Task?": {
+      "main": [
+        [
+          {
+            "node": "Set Docs Verified",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Task Marked Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Docs Verified": {
+      "main": [
+        [
+          {
+            "node": "Show Documents Verified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [
+    {
+      "id": "76b98520-23aa-47a8-a83c-20fcb6ebaa79",
+      "name": "Read the tracker",
+      "nodeNames": [
+        "Tracker Settings",
+        "Read Employees",
+        "Read Tasks"
+      ],
+      "description": "Loads settings, all employees and all tasks once per run"
+    },
+    {
+      "id": "0c46b4fa-585e-448d-a0c7-1c87fe61c5cc",
+      "name": "Plan today's actions",
+      "nodeNames": [
+        "Plan Today's Actions",
+        "Route Action"
+      ],
+      "description": "Due and overdue tasks per owner, eve-of-joining notes, document chasers, check-in surveys, status changes, HR digest"
+    }
+  ]
+}

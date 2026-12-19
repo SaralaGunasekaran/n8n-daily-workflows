@@ -1,0 +1,64 @@
+{
+  "name": "Day 11: Onboarding Error Alert",
+  "nodes": [
+    {
+      "id": "53f145f4-b3ce-478f-97f5-6312b7a0fe26",
+      "name": "When a Workflow Fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bd9eca51-9dfd-4744-8dcf-79737ab774e4",
+      "name": "Telegram Failure Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ '<b>Onboarding automation failed</b>\\nWorkflow: ' + String($json.workflow?.name ?? '').replace(/[<>&]/g, ' ') + '\\nStep: ' + String($json.execution?.lastNodeExecuted ?? 'unknown').replace(/[<>&]/g, ' ') + '\\nError: ' + String($json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown').replace(/[<>&]/g, ' ').slice(0, 500) + '\\n\\nOpen the run: ' + ($json.execution?.url ?? 'n/a') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When a Workflow Fails": {
+      "main": [
+        [
+          {
+            "node": "Telegram Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
