@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AI Interview</title>
+<style>
+:root{--bg:#0b1020;--panel:#131a2e;--line:#243052;--text:#e8ecf6;--muted:#9aa6c4;--accent:#4f8cff;--ok:#2ecc8f;--warn:#ffb547;--bad:#ff5d6c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.brand{font-weight:700;letter-spacing:.2px}
+.brand small{display:block;font-weight:400;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.live .dot{background:var(--bad);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.3}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stage{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#070b16;display:flex;align-items:center;justify-content:center}
+video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.tag{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:8px;font-size:13px}
+.orb{width:46%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fb4ff,#3a66d6 55%,#1b2f6b);box-shadow:0 0 0 0 rgba(79,140,255,.5);transition:transform .08s linear,box-shadow .08s linear}
+.status{position:absolute;top:10px;right:10px;font-size:13px;color:var(--muted)}
+.caption{min-height:72px;margin-top:14px;padding:12px 14px;border-radius:12px;background:#0e1426;border:1px solid var(--line)}
+.caption b{color:var(--accent)}
+.caption .you{color:var(--ok)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;background:var(--accent);color:#fff;font-weight:600}
+button.secondary{background:#26314f;color:var(--text)}
+button.danger{background:var(--bad)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.checks{list-style:none;padding:0;margin:10px 0}
+.checks li{display:flex;gap:8px;align-items:center;padding:4px 0;color:var(--muted)}
+.checks li.ok{color:var(--text)}
+.checks li .dot{background:var(--warn)}
+.checks li.ok .dot{background:var(--ok)}
+.checks li.bad .dot{background:var(--bad)}
+.meter{height:8px;border-radius:6px;background:#0e1426;overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .08s}
+.msg{padding:12px 14px;border-radius:10px;background:#2a1d10;border:1px solid #5a3b14;color:#ffd9a6;margin:10px 0;display:none}
+.msg.show{display:block}
+label.consent{display:flex;gap:10px;align-items:flex-start;color:var(--muted);font-size:14px;margin:12px 0}
+.hide{display:none!important}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:17px;margin:0 0 8px}
+p{margin:6px 0;color:var(--muted)}
+.timer{font-variant-numeric:tabular-nums}
+.center{text-align:center;padding:40px 20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand" id="brand">AI Interview<small id="sub">Loading your interview...</small></div>
+    <div class="row">
+      <span class="pill" id="livePill"><span class="dot"></span><span id="liveText">Not started</span></span>
+      <span class="pill timer" id="timer">00:00</span>
+    </div>
+  </header>
+
+  <div id="msg" class="msg"></div>
+
+  <section id="lobby" class="grid">
+    <div class="card">
+      <div class="stage"><video id="preview" autoplay playsinline muted></video><span class="tag">You</span><span class="status" id="camState">Starting camera...</span></div>
+      <div style="margin-top:12px">
+        <div class="row" style="justify-content:space-between"><span style="color:var(--muted);font-size:13px">Microphone level (say hello)</span></div>
+        <div class="meter"><i id="micBar"></i></div>
+      </div>
+    </div>
+    <div class="card">
+      <h1 id="hello">Welcome</h1>
+      <p id="intro">This is a live voice interview with our AI interviewer. It will ask you questions based on your resume and the role, one at a time, and listen to your answers in real time.</p>
+      <ul class="checks">
+        <li id="ckCam"><span class="dot"></span>Camera on</li>
+        <li id="ckMic"><span class="dot"></span>Microphone working</li>
+        <li id="ckNet"><span class="dot"></span>Interview link valid</li>
+      </ul>
+      <p><b style="color:var(--text)">Tips:</b> sit in a quiet, well-lit place, use headphones if you can, and keep this tab open for the whole interview. Speak naturally. You can ask the interviewer to repeat a question.</p>
+      <label class="consent"><input type="checkbox" id="consent"> I agree that this interview is transcribed and evaluated by AI to help the hiring team. A person on the hiring team makes the final decision.</label>
+      <div class="row"><button id="startBtn" disabled>Start interview</button><span id="startNote" style="color:var(--muted);font-size:13px"></span></div>
+    </div>
+  </section>
+
+  <section id="room" class="hide">
+    <div class="grid">
+      <div class="card">
+        <div class="stage"><div class="orb" id="orb"></div><span class="tag">AI Interviewer</span><span class="status" id="aiState">Connecting...</span></div>
+      </div>
+      <div class="card">
+        <div class="stage"><video id="selfview" autoplay playsinline muted></video><span class="tag" id="youTag">You</span><span class="status" id="micState"></span></div>
+      </div>
+    </div>
+    <div class="caption" id="caption"><b>Interviewer:</b> <span id="aiText">...</span><div class="you" id="youText"></div></div>
+    <div class="row" style="margin-top:14px;justify-content:space-between">
+      <span style="color:var(--muted);font-size:13px" id="hint">Answer out loud. The interviewer waits until you finish speaking.</span>
+      <div class="row"><button class="secondary hide" id="reconnectBtn">Reconnect</button><button class="danger" id="endBtn">End interview</button></div>
+    </div>
+  </section>
+
+  <section id="done" class="hide card center">
+    <h1>Thank you</h1>
+    <p id="doneText">Your interview is complete and has been sent to the hiring team. You will hear from us by email.</p>
+    <p style="font-size:13px">You can close this tab now.</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  var API_BASE = '';
+  var SESSION_URL = API_BASE + '/webhook/ai-interview-session';
+  var COMPLETE_URL = API_BASE + '/webhook/ai-interview-complete';
+  var token = new URLSearchParams(location.search).get('id') || '';
+  var store = 'aiint_' + token;
+  var $ = function(id){ return document.getElementById(id); };
+
+  var info = null, localStream = null, pc = null, dc = null, audioEl = null, audioCtx = null;
+  var activeSec = 0, introAsked = false;
+  var startedAt = 0, timerInt = null, durationMin = 15, warned2 = false, warnedEnd = false, ended = false, connecting = false;
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(store) || '{}'); } catch (e) { saved = {}; }
+  var transcript = saved.transcript || [];
+  var proctor = saved.proctor || { tab_switches: 0, camera_off_seconds: 0, reconnects: 0, seconds_hidden: 0 };
+  var snapshots = [];
+  var itemIndex = {};
+  var snap1 = false, snap2 = false;
+
+  function persist(){ try { localStorage.setItem(store, JSON.stringify({ transcript: transcript, proctor: proctor, startedAt: startedAt, activeSec: activeSec })); } catch (e) {} }
+  function showMsg(t){ var m = $('msg'); m.textContent = t; m.classList.toggle('show', !!t); }
+  function setCheck(id, state){ var el = $(id); el.classList.remove('ok','bad'); if (state) el.classList.add(state); }
+  function fmt(s){ s = Math.max(0, Math.floor(s)); var m = Math.floor(s/60), r = s%60; return (m<10?'0':'')+m+':'+(r<10?'0':'')+r; }
+  function post(url, body){
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function(r){ return r.text().then(function(t){ var j = {}; try { j = JSON.parse(t); } catch (e) {} j._status = r.status; return j; }); });
+  }
+
+  function updateStartBtn(){
+    var ready = info && info.can_start && localStream && $('consent').checked;
+    $('startBtn').disabled = !ready;
+    $('startNote').textContent = !localStream ? 'Allow camera and microphone to continue.' : (!$('consent').checked ? 'Tick the consent box to continue.' : '');
+  }
+
+  function meter(stream, onLevel){
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var src = audioCtx.createMediaStreamSource(stream);
+      var an = audioCtx.createAnalyser(); an.fftSize = 512; src.connect(an);
+      var buf = new Uint8Array(an.frequencyBinCount);
+      (function loop(){ an.getByteTimeDomainData(buf); var sum = 0; for (var i=0;i<buf.length;i++){ var v=(buf[i]-128)/128; sum+=v*v; } onLevel(Math.min(1, Math.sqrt(sum/buf.length)*4)); requestAnimationFrame(loop); })();
+    } catch (e) {}
+  }
+
+  function startCamera(){
+    return navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    }).then(function(s){
+      localStream = s; $('preview').srcObject = s; $('selfview').srcObject = s;
+      $('camState').textContent = 'Camera on'; setCheck('ckCam','ok');
+      var micOk = false;
+      meter(s, function(l){ $('micBar').style.width = Math.round(l*100) + '%'; if (l > 0.08 && !micOk){ micOk = true; setCheck('ckMic','ok'); } });
+      updateStartBtn();
+    }).catch(function(e){
+      setCheck('ckCam','bad'); setCheck('ckMic','bad');
+      $('camState').textContent = 'Camera blocked';
+      showMsg('Camera and microphone are needed for this interview. Click the camera icon in the address bar, choose Allow, then reload this page. (' + (e && e.name || 'error') + ')');
+      updateStartBtn();
+    });
+  }
+
+  function check(){
+    if (!token){ showMsg('This interview link is incomplete. Please open the link from your email again.'); setCheck('ckNet','bad'); return; }
+    post(SESSION_URL, { token: token, action: 'check' }).then(function(j){
+      if (!j.ok){ setCheck('ckNet','bad'); showMsg(j.message || 'This interview link is not valid.'); $('sub').textContent = ''; return; }
+      info = j; durationMin = j.duration_min || 15;
+      setCheck('ckNet','ok');
+      $('brand').firstChild.nodeValue = j.company + ' ';
+      $('sub').textContent = j.job_title + ' interview, about ' + durationMin + ' minutes';
+      $('hello').textContent = 'Hi ' + j.first_name + ', welcome to your interview';
+      if (j.resumable){ $('startBtn').textContent = 'Rejoin interview'; $('intro').textContent = 'Your interview was interrupted. Rejoin and the interviewer will continue where you left off.'; }
+      startCamera();
+      updateStartBtn();
+    }).catch(function(){ setCheck('ckNet','bad'); showMsg('Could not reach the interview server. Check your internet connection and reload the page.'); });
+  }
+
+  function snapshot(){
+    try {
+      var v = $('selfview'); if (!v.videoWidth) v = $('preview');
+      var c = document.createElement('canvas'); c.width = 320; c.height = 240;
+      c.getContext('2d').drawImage(v, 0, 0, 320, 240);
+      var d = c.toDataURL('image/jpeg', 0.6);
+      if (d.length > 1000) { snapshots.push(d); if (snapshots.length > 3) snapshots.splice(1, 1); }
+    } catch (e) {}
+  }
+
+  function upsert(id, role, text, final){
+    if (!text) return;
+    var idx = itemIndex[id];
+    if (idx === undefined){ itemIndex[id] = transcript.length; transcript.push({ id: id, role: role, text: text, t: Math.round((Date.now() - startedAt)/1000) }); }
+    else { transcript[idx].text = text; }
+    if (final) persist();
+  }
+  function reserve(id, role){
+    if (itemIndex[id] !== undefined) return;
+    itemIndex[id] = transcript.length;
+    transcript.push({ id: id, role: role, text: '', t: Math.round((Date.now() - startedAt)/1000) });
+  }
+
+  function sendSystem(text, respond){
+    if (!dc || dc.readyState !== 'open') return;
+    dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: text }] } }));
+    if (respond) dc.send(JSON.stringify({ type: 'response.create' }));
+  }
+
+  var aiBuf = '', youBuf = '', endRequested = false;
+  function onEvent(ev){
+    var t = ev.type;
+    if (t === 'conversation.item.added' || t === 'conversation.item.created'){
+      var it = ev.item || {};
+      if (it.type === 'message' && (it.role === 'user' || it.role === 'assistant')) reserve(it.id, it.role === 'user' ? 'candidate' : 'interviewer');
+    } else if (t === 'input_audio_buffer.speech_started'){
+      $('micState').textContent = 'Listening...'; youBuf = ''; $('youText').textContent = '';
+    } else if (t === 'input_audio_buffer.speech_stopped'){
+      $('micState').textContent = '';
+    } else if (t === 'conversation.item.input_audio_transcription.delta'){
+      youBuf += ev.delta || ''; $('youText').textContent = 'You: ' + youBuf;
+    } else if (t === 'conversation.item.input_audio_transcription.completed'){
+      upsert(ev.item_id, 'candidate', (ev.transcript || '').trim(), true);
+      $('youText').textContent = 'You: ' + (ev.transcript || '').trim();
+    } else if (t === 'response.created'){
+      aiBuf = ''; $('aiState').textContent = 'Speaking';
+    } else if (t === 'response.output_audio_transcript.delta'){
+      aiBuf += ev.delta || ''; $('aiText').textContent = aiBuf;
+    } else if (t === 'response.output_audio_transcript.done'){
+      upsert(ev.item_id, 'interviewer', (ev.transcript || '').trim(), true);
+    } else if (t === 'response.function_call_arguments.done'){
+      if (ev.name === 'end_interview'){ endRequested = true; }
+    } else if (t === 'output_audio_buffer.stopped'){
+      $('aiState').textContent = 'Listening';
+      if (endRequested) setTimeout(function(){ finish('completed'); }, 800);
+    } else if (t === 'response.done'){
+      if (endRequested) setTimeout(function(){ finish('completed'); }, 7000);
+    } else if (t === 'error'){
+      if (ev.error && ev.error.code !== 'conversation_already_has_active_response') console.warn('Realtime error', ev.error);
+    }
+  }
+
+  function connect(){
+    if (connecting) return; connecting = true;
+    $('aiState').textContent = 'Connecting...'; $('reconnectBtn').classList.add('hide');
+    var resume = transcript.filter(function(x){ return x.text; }).map(function(x){ return { role: x.role, text: x.text }; });
+    post(SESSION_URL, { token: token, action: 'start', transcript: resume }).then(function(j){
+      if (!j.ok || !j.client_secret) throw new Error(j.message || 'Could not start the interview.');
+      durationMin = j.duration_min || durationMin;
+      pc = new RTCPeerConnection();
+      audioEl = audioEl || document.createElement('audio'); audioEl.autoplay = true;
+      pc.ontrack = function(e){
+        audioEl.srcObject = e.streams[0];
+        meter(e.streams[0], function(l){ var o = $('orb'); o.style.transform = 'scale(' + (1 + l*0.25) + ')'; o.style.boxShadow = '0 0 0 ' + Math.round(l*40) + 'px rgba(79,140,255,' + (0.15 + l*0.3) + ')'; });
+      };
+      pc.addTrack(localStream.getAudioTracks()[0], localStream);
+      pc.onconnectionstatechange = function(){
+        var s = pc.connectionState;
+        if ((s === 'failed' || s === 'disconnected') && !ended){ $('aiState').textContent = 'Connection lost'; $('reconnectBtn').classList.remove('hide'); }
+      };
+      dc = pc.createDataChannel('oai-events');
+      dc.onmessage = function(e){ try { onEvent(JSON.parse(e.data)); } catch (x) {} };
+      dc.onopen = function(){
+        $('aiState').textContent = 'Listening';
+        dc.send(JSON.stringify({ type: 'response.create' }));
+      };
+      return pc.createOffer().then(function(offer){ return pc.setLocalDescription(offer).then(function(){ return offer; }); })
+        .then(function(offer){
+          return fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { Authorization: 'Bearer ' + j.client_secret, 'Content-Type': 'application/sdp' } });
+        })
+        .then(function(r){ if (!r.ok) throw new Error('Voice service refused the connection (' + r.status + ').'); return r.text(); })
+        .then(function(sdp){ return pc.setRemoteDescription({ type: 'answer', sdp: sdp }); });
+    }).then(function(){ connecting = false; }).catch(function(e){
+      connecting = false; showMsg(e.message || 'Could not connect.'); $('aiState').textContent = 'Not connected'; $('reconnectBtn').classList.remove('hide');
+    });
+  }
+
+  function tick(){
+    var live = pc && pc.connectionState === 'connected';
+    if (live) activeSec++;
+    var el = activeSec;
+    if (!live && !ended) $('liveText').textContent = 'Paused';
+    else $('liveText').textContent = 'Live';
+    $('timer').textContent = fmt(el) + ' / ' + fmt(durationMin*60);
+    var v = localStream && localStream.getVideoTracks()[0];
+    if (!v || v.readyState !== 'live' || !v.enabled || v.muted) proctor.camera_off_seconds++;
+    if (document.hidden) proctor.seconds_hidden++;
+    if (!warned2 && el >= (durationMin - 2) * 60){ warned2 = true; sendSystem('Time note: about 2 minutes remain. Finish the current topic, ask at most one more short question, then close the interview.', false); }
+    if (!warnedEnd && el >= durationMin * 60){ warnedEnd = true; sendSystem('Time is up. Thank the candidate now, tell them the hiring team will email the next steps, then call end_interview.', true); }
+    if (el >= durationMin * 60 + 90) finish('time_limit');
+    if (!snap1 && el >= 20){ snap1 = true; snapshot(); }
+    if (!snap2 && el >= durationMin * 30){ snap2 = true; snapshot(); }
+    if (Math.floor(el) % 15 === 0) persist();
+  }
+
+  function begin(){
+    $('lobby').classList.add('hide'); $('room').classList.remove('hide'); showMsg('');
+    $('livePill').classList.add('live'); $('liveText').textContent = 'Live';
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    startedAt = saved.startedAt && transcript.length ? saved.startedAt : Date.now();
+    if (transcript.length) proctor.reconnects++;
+    activeSec = transcript.length ? (saved.activeSec || 0) : 0;
+    persist();
+    timerInt = setInterval(tick, 1000);
+    connect();
+  }
+
+  function finish(reason){
+    if (ended) return; ended = true;
+    snapshot();
+    clearInterval(timerInt);
+    try { if (dc) dc.close(); if (pc) pc.close(); } catch (e) {}
+    try { localStream.getTracks().forEach(function(t){ t.stop(); }); } catch (e) {}
+    $('room').classList.add('hide'); $('done').classList.remove('hide');
+    $('livePill').classList.remove('live'); $('liveText').textContent = 'Finished';
+    var payload = {
+      token: token, end_reason: reason,
+      started_at: new Date(startedAt).toISOString(), ended_at: new Date().toISOString(),
+      duration_sec: activeSec,
+      transcript: transcript.filter(function(x){ return x.text; }).map(function(x){ return { role: x.role, text: x.text, t: x.t }; }),
+      proctoring: proctor, snapshots: snapshots,
+      browser: navigator.userAgent
+    };
+    var tries = 0;
+    (function send(){
+      tries++;
+      post(COMPLETE_URL, payload).then(function(j){
+        if (j._status >= 200 && j._status < 300){ try { localStorage.removeItem(store); } catch (e) {} }
+        else if (tries < 4) setTimeout(send, 2000 * tries);
+      }).catch(function(){ if (tries < 4) setTimeout(send, 2000 * tries); else $('doneText').textContent = 'We could not upload your interview because of a network problem. Please keep this tab open and reconnect to the internet, or contact the hiring team.'; });
+    })();
+  }
+
+  document.addEventListener('visibilitychange', function(){ if (document.hidden && startedAt && !ended) proctor.tab_switches++; });
+  window.addEventListener('beforeunload', function(e){ if (startedAt && !ended){ persist(); e.preventDefault(); e.returnValue = ''; } });
+  $('consent').addEventListener('change', updateStartBtn);
+  $('startBtn').addEventListener('click', function(){ if (audioCtx) audioCtx.resume(); begin(); });
+  $('reconnectBtn').addEventListener('click', function(){ proctor.reconnects++; try { if (pc) pc.close(); } catch (e) {} connect(); });
+  var endArmed = null;
+  $('endBtn').addEventListener('click', function(){
+    if (endArmed){ clearTimeout(endArmed); finish('candidate_ended'); return; }
+    $('endBtn').textContent = 'Tap again to end';
+    endArmed = setTimeout(function(){ endArmed = null; $('endBtn').textContent = 'End interview'; }, 4000);
+  });
+
+  if (!window.RTCPeerConnection || !navigator.mediaDevices){ showMsg('This browser cannot run the interview. Please open the link in the latest Chrome, Edge or Safari.'); return; }
+  check();
+})();
+</script>
+</body>
+</html>
