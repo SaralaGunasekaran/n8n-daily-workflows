@@ -1,0 +1,808 @@
+{
+  "name": "Day 12: AI Interviewer 1 - Invite & Resume-based Plan",
+  "nodes": [
+    {
+      "id": "a19484bd-cb8a-493d-a01f-d3d72837d4fc",
+      "name": "HR Interview Invite Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {
+        "formTitle": "Invite a candidate to an AI interview",
+        "formDescription": "Upload the resume and pick the role. The AI writes interview questions from the resume and emails the candidate a private interview link.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Candidate name",
+              "fieldName": "candidate_name",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "e.g. Priya Raman"
+            },
+            {
+              "fieldLabel": "Candidate email",
+              "fieldName": "candidate_email",
+              "fieldType": "email",
+              "requiredField": true,
+              "placeholder": "candidate@example.com"
+            },
+            {
+              "fieldLabel": "Position",
+              "fieldName": "position",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "JOB-101 | Data Analyst"
+                  },
+                  {
+                    "option": "JOB-102 | n8n Automation Engineer"
+                  },
+                  {
+                    "option": "JOB-103 | HR Executive"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Resume (PDF)",
+              "fieldName": "resume",
+              "fieldType": "file",
+              "requiredField": true,
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf"
+            },
+            {
+              "fieldLabel": "Interview length",
+              "fieldName": "duration",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "10 minutes"
+                  },
+                  {
+                    "option": "15 minutes"
+                  },
+                  {
+                    "option": "20 minutes"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Link valid for",
+              "fieldName": "valid_for",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "3 days"
+                  },
+                  {
+                    "option": "1 day"
+                  },
+                  {
+                    "option": "7 days"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Candidate ID from the recruitment pipeline (optional)",
+              "fieldName": "candidate_id",
+              "fieldType": "text",
+              "requiredField": false,
+              "placeholder": "e.g. CAND-000000000000"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "ai-interview-invite",
+          "appendAttribution": false,
+          "buttonLabel": "Send interview invite",
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Done. The AI is preparing questions from the resume. The candidate gets the interview link by email in about 20 seconds, and you get the question plan on Telegram."
+            }
+          }
+        }
+      },
+      "webhookId": "bf9c4ad2-6966-4e26-97c0-2cc5daafc9d5"
+    },
+    {
+      "id": "ef5cf6d2-9dc2-45c8-85f7-4dc02e8c8c29",
+      "name": "Extract Resume Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ Object.keys($binary)[0] }}",
+        "options": {
+          "joinPages": true,
+          "maxPages": 5
+        }
+      }
+    },
+    {
+      "id": "dc3d6e10-1189-40d0-9a54-9e9828119619",
+      "name": "Invite Details and Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "name",
+              "value": "={{ String($('HR Interview Invite Form').item.json.candidate_name ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "d2",
+              "name": "email",
+              "value": "={{ String($('HR Interview Invite Form').item.json.candidate_email ?? '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "d3",
+              "name": "job_id",
+              "value": "={{ String($('HR Interview Invite Form').item.json.position ?? '').split('|')[0].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "d4",
+              "name": "duration_min",
+              "value": "={{ parseInt($('HR Interview Invite Form').item.json.duration) || 15 }}",
+              "type": "number"
+            },
+            {
+              "id": "d5",
+              "name": "valid_days",
+              "value": "={{ parseInt($('HR Interview Invite Form').item.json.valid_for) || 3 }}",
+              "type": "number"
+            },
+            {
+              "id": "d6",
+              "name": "candidate_id",
+              "value": "={{ String($('HR Interview Invite Form').item.json.candidate_id ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "d7",
+              "name": "resume_text",
+              "value": "={{ String($json.text ?? '').replace(/\\s+\\n/g, '\\n').slice(0, 15000) }}",
+              "type": "string"
+            },
+            {
+              "id": "d8",
+              "name": "question_count",
+              "value": "={{ { 10: 5, 15: 6, 20: 8 }[parseInt($('HR Interview Invite Form').item.json.duration) || 15] || 6 }}",
+              "type": "number"
+            },
+            {
+              "id": "s1",
+              "name": "company_name",
+              "value": "Your Company",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "hr_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "interview_room_url",
+              "value": "https://your-n8n.example.com/webhook/ai-interview",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fd0af19b-9f0a-4694-9874-74a4b0d21cc1",
+      "name": "Resume Readable?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.resume_text.trim().length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8473356e-25ec-4b49-b489-6ad74052ac18",
+      "name": "Get Job Description",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "AI Interviews"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Jobs"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Job ID",
+              "lookupValue": "={{ $('Invite Details and Settings').item.json.job_id }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "9ba7dfb7-4b7f-4008-bcef-4e5652421a27",
+      "name": "AI Interview Plan from Resume",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        300,
+        450
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=JOB\nTitle: {{ $json['Title'] }}\nDescription: {{ $json['Description'] }}\nMust-have skills: {{ $json['Must-have skills'] }}\nMinimum experience (years): {{ $json['Min experience'] }}\n\nRESUME\n{{ $('Invite Details and Settings').item.json.resume_text }}\n\nWrite a plan with exactly {{ $('Invite Details and Settings').item.json.question_count }} main questions for a {{ $('Invite Details and Settings').item.json.duration_min }}-minute live voice interview.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are a senior talent acquisition specialist who designs structured, competency-based first-round interviews. Build a plan for a spoken interview that an AI interviewer will run live.\n\nRules:\n- Question 1 is a short warm-up: ask the candidate to walk through their background, focusing on the most relevant role or project in the resume.\n- At least half of the questions must name a specific project, employer, tool or achievement written in the resume, and probe depth, the candidate's personal contribution and measurable results.\n- Cover every must-have skill of the job at least once. If a must-have skill is missing from the resume, add a practical situational question that tests it.\n- Include exactly one behavioural STAR question (ownership, teamwork, conflict or a failure) and at least one situational question set in this job.\n- Every question must be answerable out loud in one to two minutes. No coding, no whiteboard, no multi-part questions. Plain conversational English, at most 35 words.\n- Never ask about age, religion, caste, gender, marital status, family plans, health, disability or salary history. Ignore name, photo and location.\n- If the text is not a resume, write general questions for the job and say so in candidate_snapshot.\n- Write in neutral Indian English as used in Indian offices: plain, polite and slightly formal. No American or British slang or idioms (for example awesome, cool, deep dive, touch base, ballpark).\n- Never ask about current salary, salary expectations, native place or mother tongue."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "49abcecc-13c9-4c46-8327-9298864714eb",
+      "name": "gpt-4.1-mini (planner)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        100,
+        450
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4.1-mini"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "6df5b1d8-ce1d-4412-8207-d554d6bc324c",
+      "name": "Interview Plan Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        100,
+        600
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"candidate_snapshot\": {\n      \"type\": \"string\",\n      \"description\": \"Two sentences: who the candidate is and how relevant their background is to the job\"\n    },\n    \"job_summary\": {\n      \"type\": \"string\",\n      \"description\": \"Two sentences the interviewer can use to describe the role if asked\"\n    },\n    \"resume_highlights\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"Up to 5 specific projects, employers, tools or achievements from the resume\"\n    },\n    \"claims_to_verify\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"Up to 4 resume claims worth verifying in the interview\"\n    },\n    \"questions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"category\": {\n            \"type\": \"string\",\n            \"description\": \"Warm-up, Resume deep-dive, Skill check, Behavioural (STAR), Situational or Motivation\"\n          },\n          \"question\": {\n            \"type\": \"string\",\n            \"description\": \"The spoken question, at most 35 words\"\n          },\n          \"based_on\": {\n            \"type\": \"string\",\n            \"description\": \"The resume line or must-have skill this question tests\"\n          },\n          \"follow_ups\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            },\n            \"description\": \"One or two short probing follow-ups\"\n          },\n          \"good_answer_signals\": {\n            \"type\": \"string\",\n            \"description\": \"What a strong answer would include\"\n          }\n        },\n        \"required\": [\n          \"category\",\n          \"question\",\n          \"based_on\",\n          \"follow_ups\",\n          \"good_answer_signals\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"candidate_snapshot\",\n    \"job_summary\",\n    \"resume_highlights\",\n    \"claims_to_verify\",\n    \"questions\"\n  ]\n}",
+        "autoFix": false
+      }
+    },
+    {
+      "id": "50a549ae-77b6-42a0-937f-5ab3bcf1704b",
+      "name": "Interview Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        450
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "Interview ID",
+              "value": "=AIINT-{{ $now.toFormat('yyMMddHHmm') }}-{{ Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('') }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "Token",
+              "value": "={{ Array.from({ length: 28 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('') }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "Created At",
+              "value": "={{ $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "Expires At",
+              "value": "={{ $now.setZone('Asia/Kolkata').plus($('Invite Details and Settings').item.json.valid_days, 'days').endOf('day').toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "Status",
+              "value": "Invited",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "Name",
+              "value": "={{ $('Invite Details and Settings').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "r7",
+              "name": "Email",
+              "value": "={{ $('Invite Details and Settings').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "r8",
+              "name": "Job ID",
+              "value": "={{ $('Get Job Description').item.json['Job ID'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r9",
+              "name": "Job Title",
+              "value": "={{ $('Get Job Description').item.json['Title'] }}",
+              "type": "string"
+            },
+            {
+              "id": "r10",
+              "name": "Duration min",
+              "value": "={{ $('Invite Details and Settings').item.json.duration_min }}",
+              "type": "number"
+            },
+            {
+              "id": "r11",
+              "name": "Candidate ID",
+              "value": "={{ $('Invite Details and Settings').item.json.candidate_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "Attempts",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "r13",
+              "name": "Plan JSON",
+              "value": "={{ JSON.stringify($json.output) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "131a27ef-c714-4409-b8d2-2c95ef4e7816",
+      "name": "Add Interview Link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        700,
+        450
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "Interview link",
+              "value": "={{ $('Invite Details and Settings').item.json.interview_room_url }}?id={{ $json.Token }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2037282e-2417-4727-9def-89f195398844",
+      "name": "Save to Interviews Sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        450
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/YOUR_GOOGLE_SHEET_ID/values/Interviews!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $json['Interview ID'], $json.Token, $json['Created At'], $json['Expires At'], $json.Status, $json.Name, $json.Email, $json['Job ID'], $json['Job Title'], $json['Duration min'], $json['Candidate ID'] || '', $json['Interview link'], '', '', '', 0, '', '', '', '', '', '', '', '', '', '', '', '', '', $json['Plan JSON'] ]] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Uses the Google Sheets API append call directly. It adds the row in one atomic step, so invites sent at the same moment never overwrite each other."
+    },
+    {
+      "id": "4c8be8dc-2788-4863-b57f-12e80f1a0bf6",
+      "name": "Email Interview Link to Candidate",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        450
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Add Interview Link').item.json.Email }}",
+        "subject": "=Your AI interview for {{ $('Add Interview Link').item.json['Job Title'] }} at {{ $('Invite Details and Settings').item.json.company_name }}",
+        "emailType": "html",
+        "message": "=<p>Dear {{ $('Add Interview Link').item.json.Name }},</p><p>Thank you for your interest in the <b>{{ $('Add Interview Link').item.json['Job Title'] }}</b> role. The first round is a live voice interview with our AI interviewer. It takes about <b>{{ $('Add Interview Link').item.json['Duration min'] }} minutes</b> and you can take it any time before <b>{{ DateTime.fromFormat($('Add Interview Link').item.json['Expires At'], 'yyyy-MM-dd HH:mm').toFormat('d LLL yyyy, h:mm a') }} IST</b>.</p><p style=\"margin:22px 0\"><a href=\"{{ $('Add Interview Link').item.json['Interview link'] }}\" style=\"background:#2f6fec;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold\">Start my interview</a></p><p><b>Before you start</b></p><ul><li>Use a laptop with the latest Chrome, Edge or Safari.</li><li>Your camera and microphone turn on when you open the link. Please allow them.</li><li>Sit in a quiet, well-lit room. Headphones help.</li><li>The interviewer asks one question at a time about your experience and the role. Speak naturally, and ask it to repeat a question whenever you need.</li><li>If your connection drops, open the same link again within 20 minutes to continue.</li></ul><p>This link is personal to you. Please do not share it.</p><p>Best wishes,<br>Talent Team, {{ $('Invite Details and Settings').item.json.company_name }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Invite Details and Settings').item.json.company_name }} Talent Team"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "481d7a0c-4aed-4cf1-84c5-82ad67481881",
+      "name": "Telegram: Plan to HR",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        450
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Invite Details and Settings').item.json.hr_chat_id }}",
+        "text": "={{ (() => { const r = $('Add Interview Link').item.json; const p = $('Question Fairness Check').item.json.output; const e = s => String(s ?? '').replace(/[<>&]/g, ' '); return '<b>AI interview invite sent</b>\\n\\n' + e(r.Name) + '  |  ' + e(r['Job Title']) + '  |  ' + r['Duration min'] + ' min\\nInterview ID: ' + r['Interview ID'] + '\\nLink valid until ' + r['Expires At'] + ' IST\\n\\n<b>Snapshot:</b> ' + e(p.candidate_snapshot) + '\\n\\n<b>Questions planned from the resume:</b>\\n' + p.questions.map((q, i) => (i + 1) + '. [' + e(q.category) + '] ' + e(q.question)).join('\\n') + (p.claims_to_verify.length ? '\\n\\n<b>Claims to verify:</b> ' + e(p.claims_to_verify.join('; ')) : '') + '\\n\\n<b>Question guardrail:</b> ' + e(p.guardrail_note); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4b01fb19-d7a2-40db-a439-71ea86e3ac95",
+      "name": "Telegram: Resume Not Readable",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        450
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Invite Details and Settings').item.json.hr_chat_id }}",
+        "text": "=<b>AI interview invite not sent</b>\n\nThe resume for {{ $('Invite Details and Settings').item.json.name.replace(/[<>&]/g, ' ') }} ({{ $('Invite Details and Settings').item.json.email }}) has almost no readable text. It is probably a scanned image. Please upload a text-based PDF and submit the form again.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "5495226d-9fff-42fe-bc92-e11bca5b3692",
+      "name": "Sticky Note 5495226d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ],
+      "parameters": {
+        "content": "## Day 12 - 1. Invite and question plan\nHR fills the form with the resume PDF and the role. **gpt-4.1-mini** reads the resume and the job from the **Jobs** tab and writes a structured interview plan (warm-up, resume deep-dives, skill checks, one STAR and one situational question).\nThe plan and a private token are saved in the **Interviews** tab, the candidate gets the interview link by email and HR gets the plan on Telegram.\nChange company name, HR chat id and the room URL in **Invite Details and Settings**.",
+        "color": 7,
+        "width": 620,
+        "height": 240
+      }
+    },
+    {
+      "id": "7874fb2d-90e9-407a-b80f-49745a9eb655",
+      "name": "Question Fairness Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        610
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Guardrail: every AI-written question is checked before it reaches a candidate.\nconst plan = JSON.parse(JSON.stringify($input.first().json.output || {}));\nconst unfair = [\n  [/\\b(how old|your age|date of birth|year of birth)\\b/i, 'age'],\n  [/\\b(religio\\w*|caste)\\b/i, 'religion or caste'],\n  [/\\b(married|marital|your (spouse|husband|wife))\\b/i, 'marital status'],\n  [/\\b(pregnan\\w*|your (children|kids)|family plan\\w*|plan(ning)? (a|to have a|to start a) (family|baby))\\b/i, 'family plans'],\n  [/\\b(disabilit\\w*|medical condition|your health)\\b/i, 'health'],\n  [/\\b(political (views|party)|who did you vote)\\b/i, 'politics'],\n  [/\\b(current salary|salary history|last drawn|current ctc|expected ctc|salary expectation\\w*)\\b/i, 'salary'],\n  [/\\b(native place|mother tongue|where are you originally from)\\b/i, 'origin']\n];\nconst informal = { 'awesome': 'very good', 'cool': 'good', 'gonna': 'going to', 'wanna': 'want to', 'gotta': 'have to', 'guys': 'team', 'folks': 'people', 'touch base': 'connect', 'circle back': 'come back', 'ballpark': 'approximate', 'ASAP': 'as soon as possible', 'kick off': 'start', 'deep dive': 'detailed look' };\nconst notes = [];\nconst unfairTopic = (t) => { for (const [re, label] of unfair) if (re.test(String(t || ''))) return label; return null; };\nconst plain = (t) => {\n  let s = String(t || '');\n  for (const [w, r] of Object.entries(informal)) {\n    const re = new RegExp('\\\\b' + w + '\\\\b', 'gi');\n    if (re.test(s)) { s = s.replace(re, r); notes.push('Replaced informal phrase \"' + w + '\"'); }\n  }\n  return s;\n};\nplan.questions = (plan.questions || []).filter((q) => {\n  const label = unfairTopic(q.question);\n  if (label) { notes.push('Removed a question about ' + label); return false; }\n  return true;\n}).map((q) => ({\n  ...q,\n  question: plain(q.question),\n  follow_ups: (q.follow_ups || []).filter((f) => { const l = unfairTopic(f); if (l) notes.push('Removed a follow-up about ' + l); return !l; }).map(plain)\n}));\nconst fallback = [\n  { category: 'Warm-up', question: 'Please walk me through your background and the role or project you are most proud of.', based_on: 'Fallback question', follow_ups: ['What exactly was your part in it?'], good_answer_signals: 'Clear, relevant summary with personal contribution.' },\n  { category: 'Behavioural (STAR)', question: 'Tell me about a time you solved a difficult problem at work. What did you do and what was the result?', based_on: 'Fallback question', follow_ups: ['What would you do differently now?'], good_answer_signals: 'Situation, task, action and a measurable result.' },\n  { category: 'Situational', question: 'If you joined us and found that an important report had wrong numbers on the day it was due, how would you handle it?', based_on: 'Fallback question', follow_ups: ['Whom would you inform first?'], good_answer_signals: 'Checks the data, communicates early, fixes the root cause.' }\n];\nlet i = 0;\nwhile (plan.questions.length < 3 && i < fallback.length) { plan.questions.push(fallback[i++]); notes.push('Added a standard question to keep at least 3'); }\nplan.guardrail_note = notes.length ? [...new Set(notes)].join('; ') : 'Passed';\nreturn [{ json: { output: plan, guardrail_note: plan.guardrail_note } }];\n"
+      },
+      "notes": "Guardrail: removes any AI-written question about age, religion, caste, marital status, family plans, health, politics, salary or origin, and replaces informal foreign slang."
+    }
+  ],
+  "connections": {
+    "HR Interview Invite Form": {
+      "main": [
+        [
+          {
+            "node": "Extract Resume Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Resume Text": {
+      "main": [
+        [
+          {
+            "node": "Invite Details and Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invite Details and Settings": {
+      "main": [
+        [
+          {
+            "node": "Resume Readable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume Readable?": {
+      "main": [
+        [
+          {
+            "node": "Get Job Description",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Resume Not Readable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Description": {
+      "main": [
+        [
+          {
+            "node": "AI Interview Plan from Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Interview Plan from Resume": {
+      "main": [
+        [
+          {
+            "node": "Question Fairness Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-4.1-mini (planner)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Interview Plan from Resume",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview Plan Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Interview Plan from Resume",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview Record": {
+      "main": [
+        [
+          {
+            "node": "Add Interview Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Interview Link": {
+      "main": [
+        [
+          {
+            "node": "Save to Interviews Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Interviews Sheet": {
+      "main": [
+        [
+          {
+            "node": "Email Interview Link to Candidate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Interview Link to Candidate": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Plan to HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question Fairness Check": {
+      "main": [
+        [
+          {
+            "node": "Interview Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [
+    {
+      "id": "b7b448e6-70aa-4066-b43d-0ecf114f1880",
+      "name": "Read resume",
+      "nodeIds": [
+        "ef5cf6d2-9dc2-45c8-85f7-4dc02e8c8c29",
+        "dc3d6e10-1189-40d0-9a54-9e9828119619"
+      ],
+      "description": "Reads the resume PDF text, the form answers and the settings"
+    },
+    {
+      "id": "01affdf8-28e0-4b5a-994b-1961d836dd3d",
+      "name": "AI question plan",
+      "nodeIds": [
+        "8473356e-25ec-4b49-b489-6ad74052ac18",
+        "9ba7dfb7-4b7f-4008-bcef-4e5652421a27",
+        "49abcecc-13c9-4c46-8327-9298864714eb",
+        "6df5b1d8-ce1d-4412-8207-d554d6bc324c"
+      ],
+      "description": "Loads the job and asks gpt-4.1-mini for a structured, resume-based interview plan"
+    },
+    {
+      "id": "2d12c0d4-b5ae-48d0-8aa4-c76333081336",
+      "name": "Save and invite",
+      "nodeIds": [
+        "50a549ae-77b6-42a0-937f-5ab3bcf1704b",
+        "131a27ef-c714-4409-b8d2-2c95ef4e7816",
+        "2037282e-2417-4727-9def-89f195398844",
+        "4c8be8dc-2788-4863-b57f-12e80f1a0bf6",
+        "481d7a0c-4aed-4cf1-84c5-82ad67481881"
+      ],
+      "description": "Creates the interview record and link, saves it to the sheet in one atomic call, emails the candidate and sends the plan to HR"
+    }
+  ]
+}

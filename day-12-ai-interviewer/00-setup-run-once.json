@@ -1,0 +1,102 @@
+{
+  "name": "Day 12: AI Interviewer Setup (run once)",
+  "nodes": [
+    {
+      "id": "e4dbe11f-75d1-410d-813d-249836f03b6e",
+      "name": "Run Setup Once",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1105fd43-33c2-4a66-bdf5-a6dfc0783de5",
+      "name": "Create AI Interviews Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "create",
+        "title": "AI Interviews",
+        "sheetsUi": {
+          "sheetValues": [
+            {
+              "title": "Interviews"
+            },
+            {
+              "title": "Transcripts"
+            },
+            {
+              "title": "Jobs"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "531bf7ba-274e-4c17-9efd-51c6a361dcd5",
+      "name": "Write Headers and Sample Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"valueInputOption\": \"RAW\", \"data\": [{\"range\": \"Interviews!A1\", \"values\": [[\"Interview ID\", \"Token\", \"Created At\", \"Expires At\", \"Status\", \"Name\", \"Email\", \"Job ID\", \"Job Title\", \"Duration min\", \"Candidate ID\", \"Interview link\", \"Started At\", \"Completed At\", \"Minutes taken\", \"Attempts\", \"Overall score\", \"Recommendation\", \"Communication\", \"Technical depth\", \"Problem solving\", \"Role fit\", \"Ownership\", \"Strengths\", \"Concerns\", \"Resume consistency\", \"Integrity flags\", \"Summary\", \"Next round focus\", \"Plan JSON\"]]}, {\"range\": \"Transcripts!A1\", \"values\": [[\"Interview ID\", \"Name\", \"Job Title\", \"Completed At\", \"Candidate turns\", \"Candidate words\", \"End reason\", \"Transcript\"]]}, {\"range\": \"Jobs!A1\", \"values\": [[\"Job ID\", \"Title\", \"Description\", \"Must-have skills\", \"Min experience\", \"Status\"], [\"JOB-101\", \"Data Analyst\", \"Analyse sales and operations data and build dashboards and reports that help managers decide faster.\", \"SQL, Power BI, Excel, data visualisation\", \"2\", \"Open\"], [\"JOB-102\", \"n8n Automation Engineer\", \"Design and build business automations with n8n, REST APIs and AI models for internal teams.\", \"n8n, JavaScript, REST APIs, webhooks, OpenAI or LLM APIs\", \"1\", \"Open\"], [\"JOB-103\", \"HR Executive\", \"Run end-to-end recruitment, onboarding and employee engagement for a 100-person company.\", \"Recruitment, onboarding, HR policies, MS Excel, communication\", \"2\", \"Open\"]]}]}",
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run Setup Once": {
+      "main": [
+        [
+          {
+            "node": "Create AI Interviews Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create AI Interviews Sheet": {
+      "main": [
+        [
+          {
+            "node": "Write Headers and Sample Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata"
+  }
+}
