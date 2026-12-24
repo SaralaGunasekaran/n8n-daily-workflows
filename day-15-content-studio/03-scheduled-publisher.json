@@ -1,0 +1,1291 @@
+{
+  "name": "Day 15: Content Studio 3 - Scheduled Publisher",
+  "nodes": [
+    {
+      "id": "99cb49f4-9020-4800-9bc0-45a44a6cacd1",
+      "name": "Every 10 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "85240cca-ee35-456f-9bee-adf51db11a91",
+      "name": "Publisher Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        176
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "brand_name",
+              "value": "Your Brand",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "base_url",
+              "value": "https://your-n8n.example.com",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "auto_post_linkedin",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "s5",
+              "name": "max_emails",
+              "value": 300,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6bb35ca6-4efa-4e01-916a-6ec6043c32f9",
+      "name": "Unsubscribe Link",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        272
+      ],
+      "parameters": {
+        "multipleMethods": true,
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "newsletter-unsubscribe",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "b321ab2b-0711-4555-a8d6-0b77441c4cf8",
+      "name": "Unsubscribe Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        176
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Unsubscribe Link').isExecuted }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "94af35ac-aa6f-41b8-8b3c-e973946e8e4e",
+      "name": "Find Subscriber",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CONTENT_STUDIO_SHEET_ID",
+          "cachedResultName": "Content Studio"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Subscribers"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "6be94dcf-eaa0-4d75-b6af-3429cc0cb362",
+      "name": "Build Unsubscribe Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Publisher Settings').first().json;\n// The webhook has one output per method: 0 is the opened link, 1 is the confirmed form\nconst from = (n) => { try { return $('Unsubscribe Link').all(n)[0]; } catch (x) { return undefined; } };\nconst j = (from(1) || from(0)).json; const post = Boolean(j.body && j.body.token);\nconst token = String((post ? j.body.token : (j.query || {}).token) || '').trim();\nconst s = token.length < 20 ? null : $input.all().map((i) => i.json).find((x) => String(x.Token || '').trim() === token);\nconst box = (h, p) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Unsubscribe</title><style>body{margin:0;background:#f3f5f1;color:#16241d;font:17px/1.5 system-ui,Arial,sans-serif}main{max-width:460px;margin:12vh auto;padding:24px}h1{font-size:26px}button{font:inherit;font-weight:600;min-height:46px;padding:0 20px;border:0;border-radius:8px;background:#0b6b46;color:#fff}</style></head><body><main><h1>${h}</h1>${p}</main></body></html>`;\nconst off = s && String(s.Status).trim().toLowerCase() === 'unsubscribed';\nlet html;\nif (!s) html = box('This link is not valid', '<p>Please use the link in your latest email.</p>');\nelse if (post || off) html = box('You are unsubscribed', '<p>You will not get this newsletter again.</p>');\nelse html = box('Leave this newsletter?', `<p>You will stop getting emails from this list.</p><form method=\"POST\" action=\"${cfg.base_url}/webhook/newsletter-unsubscribe\"><input type=\"hidden\" name=\"token\" value=\"${token.replace(/[^a-z0-9]/gi, '')}\"><button>Unsubscribe</button></form>`);\nreturn [{ json: { save: Boolean(s && post && !off), code: s ? 200 : 404, html, Email: s ? s.Email : '', Status: 'Unsubscribed' } }];\n"
+      }
+    },
+    {
+      "id": "6160ac3a-0061-4ec9-8633-67aff63062f7",
+      "name": "Show Unsubscribe Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $('Build Unsubscribe Page').first().json.html }}",
+        "options": {
+          "responseCode": "={{ $('Build Unsubscribe Page').first().json.code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "74577077-f78b-49bd-90b9-6a25cc411bab",
+      "name": "Confirmed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Unsubscribe Page').first().json.save }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "04d085d4-5c2c-43c5-874f-c17f783db0c3",
+      "name": "Mark Unsubscribed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CONTENT_STUDIO_SHEET_ID",
+          "cachedResultName": "Content Studio"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Subscribers"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ $('Build Unsubscribe Page').first().json.Email }}",
+            "Status": "Unsubscribed"
+          },
+          "matchingColumns": [
+            "Email"
+          ],
+          "schema": [
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "74f05940-2d0b-4ad3-9b9c-5070533cc497",
+      "name": "Read Content",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        352
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CONTENT_STUDIO_SHEET_ID",
+          "cachedResultName": "Content Studio"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "7262bb40-6c5b-4750-808f-bcaca1d7c05c",
+      "name": "Pick Next Due Piece",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        352
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const now = DateTime.now().setZone('Asia/Kolkata');\nconst due = $input.all().map((i) => i.json).filter((r) => r.Status === 'Scheduled').map((r) => ({ r, at: DateTime.fromFormat(String(r['Publish At']).trim(), 'yyyy-MM-dd HH:mm', { zone: 'Asia/Kolkata' }) })).filter((x) => x.at.isValid && x.at <= now).sort((a, b) => a.at - b.at);\nif (!due.length) return [];\n// One piece per run, so a slow send never overlaps with the next one\nconst r = due[0].r;\nreturn [{ json: { 'Content ID': r['Content ID'], 'Status': 'Publishing', 'Updated At': now.toFormat('yyyy-MM-dd HH:mm') } }];\n"
+      }
+    },
+    {
+      "id": "ada63653-6e4e-4839-a43b-11e901342954",
+      "name": "Mark as Publishing",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        352
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CONTENT_STUDIO_SHEET_ID",
+          "cachedResultName": "Content Studio"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Content ID"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "7e7d4e6c-ac39-4988-bb8e-908276482a9f",
+      "name": "Prepare Piece",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        352
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Publisher Settings').first().json;\nconst id = $('Pick Next Due Piece').first().json['Content ID'];\nconst r = $('Read Content').all().map((i) => i.json).find((x) => x['Content ID'] === id);\nconst c = JSON.parse(r.Content);\nconst e = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst fmt = r.Format;\nconst base = { id, format: fmt, title: r['Source Title'], route: fmt === 'linkedin' && cfg.auto_post_linkedin === true ? 'linkedin_auto' : fmt };\nif (fmt === 'linkedin') return [{ json: { ...base, post: c.text, telegram: `<b>Time to post on LinkedIn</b>\\nTap the text to copy it.\\n\\n<code>${e(c.text.slice(0, 3600))}</code>` } }];\nif (fmt === 'newsletter') return [{ json: { ...base, content: c } }];\nif (fmt === 'reel') {\n  const secs = (s) => Math.max(2, Math.round(String(s).split(/\\s+/).filter(Boolean).length / 2.5));\n  let at = secs(c.hook); let out = `<b>Reel to record today</b>\\n${e(r['Source Title'])}\\n\\n<b>0:00 Hook</b>\\n${e(c.hook)}`;\n  c.scenes.forEach((s, i) => { const m = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`; out += `\\n\\n<b>${m} Scene ${i + 1}</b>\\nShow: ${e(s.show)}\\nOn screen: ${e(s.on_screen)}\\nSay: ${e(s.voice)}`; at += secs(s.voice); });\n  out += `\\n\\nLength: about ${at} seconds\\n\\n<b>Caption</b>\\n<code>${e(c.caption)}</code>`;\n  return [{ json: { ...base, telegram: out.length > 4000 ? out.replace(/<[^>]+>/g, '').slice(0, 3900) : out } }];\n}\n// Carousel PDF, written directly in PDF format. 4:5 pages, the size LinkedIn shows largest on phones.\nconst W = 432, H = 540, M = 40;\nconst wd = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];\nconst clean = (s) => String(s ?? '').replace(/\\u20b9\\s*/g, 'Rs ').normalize('NFKD').replace(/[^\\x20-\\x7E]/g, '');\nconst width = (s, z) => clean(s).split('').reduce((a, ch) => a + wd[ch.charCodeAt(0) - 32], 0) * z / 1000;\nconst wrap = (s, z, w) => { const out = []; let cur = ''; for (const word of clean(s).split(/\\s+/).filter(Boolean)) { const nx = cur ? cur + ' ' + word : word; if (cur && width(nx, z) > w) { out.push(cur); cur = word; } else cur = nx; } if (cur) out.push(cur); return out; };\nconst pe = (s) => clean(s).replace(/([\\\\()])/g, '\\\\$1');\nconst text = (x, y, z, f, col, s) => `${col} rg BT /${f} ${z} Tf ${x} ${y.toFixed(1)} Td (${pe(s)}) Tj ET`;\nconst n = c.slides.length;\nconst pages = c.slides.map((s, i) => {\n  const dark = i === 0 || i === n - 1;\n  const bg = dark ? '0.043 0.239 0.169' : '0.965 0.973 0.957'; const ink = dark ? '1 1 1' : '0.086 0.141 0.114'; const soft = dark ? '0.80 0.90 0.84' : '0.25 0.33 0.28';\n  let z = i === 0 ? 44 : 34; while (z > 22 && (wrap(s.title, z, W - 2 * M).length > (i === 0 ? 5 : 3) || wrap(s.title, z, W - 2 * M).some((l) => width(l, z) > W - 2 * M))) z -= 2;\n  const tl = wrap(s.title, z, W - 2 * M); const bz = i === 0 ? 19 : 21; const bl = wrap(s.body, bz, W - 2 * M);\n  const block = tl.length * z * 1.15 + 18 + bl.length * bz * 1.42; let y = (H + block) / 2 - z * 0.8;\n  const ops = [`${bg} rg 0 0 ${W} ${H} re f`, `0.941 0.663 0.169 rg 0 0 ${(W * (i + 1) / n).toFixed(1)} 8 re f`];\n  tl.forEach((l) => { ops.push(text(M, y, z, 'F2', ink, l)); y -= z * 1.15; }); y -= 18 - z * 0.15;\n  bl.forEach((l) => { ops.push(text(M, y, bz, 'F1', soft, l)); y -= bz * 1.42; });\n  ops.push(text(M, 32, 12, 'F2', soft, cfg.brand_name)); const pn = `${i + 1} / ${n}`; ops.push(text(W - M - width(pn, 12), 32, 12, 'F2', soft, pn));\n  return ops.join('\\n');\n});\nconst objs = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];\nconst kids = pages.map((p) => { objs.push(`<< /Length ${p.length} >>\\nstream\\n${p}\\nendstream`); objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${objs.length} 0 R >>`); return `${objs.length} 0 R`; });\nobjs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`;\nlet pdf = '%PDF-1.4\\n'; const off = []; objs.forEach((o, i) => { off.push(pdf.length); pdf += `${i + 1} 0 obj\\n${o}\\nendobj\\n`; });\nconst xr = pdf.length; pdf += `xref\\n0 ${objs.length + 1}\\n0000000000 65535 f \\n${off.map((o) => String(o).padStart(10, '0') + ' 00000 n \\n').join('')}trailer\\n<< /Size ${objs.length + 1} /Root 1 0 R >>\\nstartxref\\n${xr}\\n%%EOF`;\nconst name = clean(r['Source Title']).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'carousel';\nreturn [{ json: { ...base, telegram: `<b>Carousel ready to post</b>\\nOn LinkedIn, choose Add a document and upload this PDF.\\n\\n<code>${e(c.caption.slice(0, 800))}</code>` }, binary: { data: { data: Buffer.from(pdf, 'latin1').toString('base64'), mimeType: 'application/pdf', fileName: `${name}.pdf` } } }];\n"
+      }
+    },
+    {
+      "id": "1cc2a888-e4dd-4c10-8050-1310bd12c58e",
+      "name": "Which Channel?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1568,
+        320
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "LinkedIn auto-post",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "linkedin_auto"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Carousel",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "carousel"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Newsletter",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "newsletter"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Post or reel to phone"
+        }
+      }
+    },
+    {
+      "id": "943b15b1-e8e8-4764-a7ff-8c95d2e53f46",
+      "name": "Post on LinkedIn (optional)",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        160
+      ],
+      "parameters": {
+        "resource": "post",
+        "operation": "create",
+        "authentication": "standard",
+        "postAs": "person",
+        "person": "",
+        "text": "={{ $json.post }}",
+        "shareMediaCategory": "NONE",
+        "additionalFields": {
+          "visibility": "PUBLIC"
+        }
+      },
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "57362cdf-3417-4634-aa40-49711f288a55",
+      "name": "Work Out Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3232,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Prepare Piece').first().json;\nconst cfg = $('Publisher Settings').first().json;\nconst ran = (n) => { try { return $(n).isExecuted; } catch (x) { return false; } };\nconst e = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet ok = true; let result = 'Sent to Telegram, ready to post';\nif (p.route === 'linkedin_auto') { const x = $input.first().json; ok = !x.error && !x.post; result = ok ? 'Posted on LinkedIn' : x.post ? 'The LinkedIn step is switched off in n8n' : 'LinkedIn refused the post'; }\nif (p.format === 'newsletter') {\n  if (ran('Send Newsletter')) { const all = $('Send Newsletter').all(); const bad = all.filter((i) => i.json.error).length; ok = bad < all.length; result = `Emailed to ${all.length - bad} subscribers${bad ? `, ${bad} failed` : ''}`; } else { ok = false; result = 'No active subscribers to send to'; }\n}\nconst now = DateTime.now().setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm');\nreturn [{ json: { 'Content ID': p.id, 'Status': ok ? 'Published' : 'Failed', 'Published At': ok ? now : '', 'Updated At': now, 'Result': result, tell: !ok || p.format === 'newsletter' || p.route === 'linkedin_auto', telegram: `<b>${ok ? 'Done' : 'Needs attention'}: ${p.format}</b>\\n${e(p.title)}\\n${result}` } }];\n"
+      }
+    },
+    {
+      "id": "60e9031e-d3fc-4150-a8c2-4b56ab863230",
+      "name": "Send Carousel PDF",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1840,
+        352
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendDocument",
+        "chatId": "={{ $('Publisher Settings').first().json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.telegram }}",
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "8b0b780a-2db7-464f-a344-d4d4b72ba9cd",
+      "name": "Read Subscribers",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1840,
+        544
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CONTENT_STUDIO_SHEET_ID",
+          "cachedResultName": "Content Studio"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Subscribers"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "cef36425-2423-4cbe-be84-d2803b1915e5",
+      "name": "Build Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2064,
+        544
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Publisher Settings').first().json;\nconst p = $('Prepare Piece').first().json; const c = p.content;\nconst e = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst inline = (s) => e(s).replace(/https?:\\/\\/[^\\s<]+[^\\s<.,)]/g, (u) => `<a href=\"${u}\" style=\"color:#0b6b46\">${u}</a>`);\nconst html = []; let list = [];\nconst flush = () => { if (list.length) html.push(`<ul style=\"margin:0 0 16px;padding-left:20px\">${list.map((x) => `<li style=\"margin:4px 0\">${inline(x)}</li>`).join('')}</ul>`); list = []; };\nfor (const l of c.body.split('\\n').map((x) => x.trim())) { if (/^[-*] /.test(l)) { list.push(l.slice(2)); continue; } flush(); if (!l) continue; if (/^#+ /.test(l)) html.push(`<h2 style=\"font-size:20px;line-height:1.3;margin:24px 0 8px;color:#0b3d2b\">${inline(l.replace(/^#+ /, ''))}</h2>`); else html.push(`<p style=\"margin:0 0 16px\">${inline(l)}</p>`); }\nflush();\nconst seen = new Set(); const out = [];\n// If any row for an address says Unsubscribed, no other row for it is emailed\nconst left = new Set($input.all().map((i) => i.json).filter((s) => String(s.Status || '').trim().toLowerCase() === 'unsubscribed').map((s) => String(s.Email || '').trim().toLowerCase()));\nfor (const { json: s } of $input.all()) {\n  const email = String(s.Email || '').trim(); const key = email.toLowerCase();\n  if (String(s.Status || '').trim().toLowerCase() !== 'active' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(key) || left.has(key) || s['Last Sent'] === p.id) continue;\n  seen.add(key);\n  const token = String(s.Token || '').trim() || Array.from({ length: 28 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');\n  const hi = String(s.Name || '').trim().split(/\\s+/)[0];\n  out.push({ json: { Email: s.Email, Token: token, 'Last Sent': p.id, subject: c.subject, html: `<div style=\"display:none;max-height:0;overflow:hidden\">${e(c.preview)}</div><div style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#16241d;max-width:600px;margin:0 auto\"><p style=\"font-weight:bold;color:#0b6b46\">${e(cfg.brand_name)}</p>${hi ? `<p>Hi ${e(hi)},</p>` : ''}${html.join('')}<p style=\"font-size:13px;color:#5c6b62;border-top:1px solid #d5ddd6;padding-top:12px;margin-top:32px\">You get this email because you joined the ${e(cfg.brand_name)} list. <a href=\"${cfg.base_url}/webhook/newsletter-unsubscribe?token=${token}\" style=\"color:#5c6b62\">Unsubscribe</a></p></div>` } });\n}\nreturn out.length ? out.slice(0, cfg.max_emails) : [{ json: { none: true } }];\n"
+      }
+    },
+    {
+      "id": "edab1711-adfa-42d8-b217-876fc3a7d4da",
+      "name": "Anyone to Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2288,
+        544
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !$json.none }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "61b45c62-89bc-4fc9-b559-4508bea228f5",
+      "name": "Save Unsubscribe Tokens",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2512,
+        496
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CONTENT_STUDIO_SHEET_ID",
+          "cachedResultName": "Content Studio"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Subscribers"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ $json.Email }}",
+            "Token": "={{ $json.Token }}",
+            "Last Sent": "={{ $json['Last Sent'] }}"
+          },
+          "matchingColumns": [
+            "Email"
+          ],
+          "schema": [
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Token",
+              "displayName": "Token",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Sent",
+              "displayName": "Last Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "0de6ef6b-d6d9-4c72-a911-2023bcfc14a0",
+      "name": "Emails to Send",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2736,
+        496
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $('Build Emails').all().map((i) => ({ json: i.json }));"
+      }
+    },
+    {
+      "id": "5daa0967-c158-449b-9122-22fa1a8c4379",
+      "name": "Send Newsletter",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2960,
+        496
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.Email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Publisher Settings').first().json.brand_name }}"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "00db7e59-cd6a-491d-bf14-f01002a4a1ed",
+      "name": "Send Ready-to-use Text",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1840,
+        736
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Publisher Settings').first().json.chat_id }}",
+        "text": "={{ $json.telegram }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "0616c8a1-28b6-4e0b-83e4-5c198d0ab6ef",
+      "name": "Result Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3456,
+        384
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ 'Content ID': $json['Content ID'], Status: $json.Status, 'Published At': $json['Published At'], 'Updated At': $json['Updated At'], Result: $json.Result }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "34c4ac56-c104-480d-9ca7-ee8fc43b45d5",
+      "name": "Save Result",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3680,
+        384
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CONTENT_STUDIO_SHEET_ID",
+          "cachedResultName": "Content Studio"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Content ID"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "b5f444f9-1915-4512-a327-1289dea1ea7e",
+      "name": "Tell the Owner?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3904,
+        384
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Work Out Result').first().json.tell }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "48375223-4902-44c4-850d-4914b3c1ae8b",
+      "name": "Telegram: Result",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4128,
+        384
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Publisher Settings').first().json.chat_id }}",
+        "text": "={{ $('Work Out Result').first().json.telegram }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 10 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Publisher Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publisher Settings": {
+      "main": [
+        [
+          {
+            "node": "Unsubscribe Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unsubscribe Link": {
+      "main": [
+        [
+          {
+            "node": "Publisher Settings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Publisher Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unsubscribe Request?": {
+      "main": [
+        [
+          {
+            "node": "Find Subscriber",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Subscriber": {
+      "main": [
+        [
+          {
+            "node": "Build Unsubscribe Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Unsubscribe Page": {
+      "main": [
+        [
+          {
+            "node": "Show Unsubscribe Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show Unsubscribe Page": {
+      "main": [
+        [
+          {
+            "node": "Confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmed?": {
+      "main": [
+        [
+          {
+            "node": "Mark Unsubscribed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Content": {
+      "main": [
+        [
+          {
+            "node": "Pick Next Due Piece",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Next Due Piece": {
+      "main": [
+        [
+          {
+            "node": "Mark as Publishing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as Publishing": {
+      "main": [
+        [
+          {
+            "node": "Prepare Piece",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Piece": {
+      "main": [
+        [
+          {
+            "node": "Which Channel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which Channel?": {
+      "main": [
+        [
+          {
+            "node": "Post on LinkedIn (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Carousel PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Subscribers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Ready-to-use Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post on LinkedIn (optional)": {
+      "main": [
+        [
+          {
+            "node": "Work Out Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work Out Result": {
+      "main": [
+        [
+          {
+            "node": "Result Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Carousel PDF": {
+      "main": [
+        [
+          {
+            "node": "Work Out Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Subscribers": {
+      "main": [
+        [
+          {
+            "node": "Build Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Emails": {
+      "main": [
+        [
+          {
+            "node": "Anyone to Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anyone to Email?": {
+      "main": [
+        [
+          {
+            "node": "Save Unsubscribe Tokens",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Work Out Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Unsubscribe Tokens": {
+      "main": [
+        [
+          {
+            "node": "Emails to Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emails to Send": {
+      "main": [
+        [
+          {
+            "node": "Send Newsletter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Newsletter": {
+      "main": [
+        [
+          {
+            "node": "Work Out Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Ready-to-use Text": {
+      "main": [
+        [
+          {
+            "node": "Work Out Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result Row": {
+      "main": [
+        [
+          {
+            "node": "Save Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Result": {
+      "main": [
+        [
+          {
+            "node": "Tell the Owner?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell the Owner?": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "nodeGroups": [
+    {
+      "id": "g3-1",
+      "name": "Unsubscribe page",
+      "nodeIds": [
+        "94af35ac-aa6f-41b8-8b3c-e973946e8e4e",
+        "6be94dcf-eaa0-4d75-b6af-3429cc0cb362",
+        "6160ac3a-0061-4ec9-8633-67aff63062f7",
+        "74577077-f78b-49bd-90b9-6a25cc411bab",
+        "04d085d4-5c2c-43c5-874f-c17f783db0c3"
+      ]
+    },
+    {
+      "id": "g3-2",
+      "name": "Pick what is due",
+      "nodeIds": [
+        "74f05940-2d0b-4ad3-9b9c-5070533cc497",
+        "7262bb40-6c5b-4750-808f-bcaca1d7c05c",
+        "ada63653-6e4e-4839-a43b-11e901342954",
+        "7e7d4e6c-ac39-4988-bb8e-908276482a9f"
+      ]
+    },
+    {
+      "id": "g3-3",
+      "name": "Send newsletter",
+      "nodeIds": [
+        "61b45c62-89bc-4fc9-b559-4508bea228f5",
+        "0de6ef6b-d6d9-4c72-a911-2023bcfc14a0",
+        "5daa0967-c158-449b-9122-22fa1a8c4379"
+      ]
+    },
+    {
+      "id": "g3-4",
+      "name": "Record the result",
+      "nodeIds": [
+        "57362cdf-3417-4634-aa40-49711f288a55",
+        "0616c8a1-28b6-4e0b-83e4-5c198d0ab6ef",
+        "34c4ac56-c104-480d-9ca7-ee8fc43b45d5",
+        "b5f444f9-1915-4512-a327-1289dea1ea7e",
+        "48375223-4902-44c4-850d-4914b3c1ae8b"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "name": "Day 15: Content Studio Setup (run once)",
+  "nodes": [
+    {
+      "id": "s1",
+      "name": "Run Setup Once",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "s2",
+      "name": "Create Content Studio Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "create",
+        "title": "Content Studio",
+        "sheetsUi": {
+          "sheetValues": [
+            {
+              "title": "Sources"
+            },
+            {
+              "title": "Content"
+            },
+            {
+              "title": "Subscribers"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Write Headers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"valueInputOption\": \"RAW\", \"data\": [{\"range\": \"Sources!A1\", \"values\": [[\"Source ID\", \"Created At\", \"Title\", \"Source Type\", \"Source Link\", \"Audience\", \"Tone\", \"Call To Action\", \"Key Message\", \"Source Text\", \"Review Token\"]]}, {\"range\": \"Content!A1\", \"values\": [[\"Content ID\", \"Source ID\", \"Review Token\", \"Source Title\", \"Format\", \"Status\", \"Publish At\", \"Version\", \"Content\", \"Checks\", \"Updated At\", \"Published At\", \"Result\"]]}, {\"range\": \"Subscribers!A1\", \"values\": [[\"Email\", \"Name\", \"Status\", \"Token\", \"Last Sent\"]]}]}",
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run Setup Once": {
+      "main": [
+        [
+          {
+            "node": "Create Content Studio Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Content Studio Sheet": {
+      "main": [
+        [
+          {
+            "node": "Write Headers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  }
+}
