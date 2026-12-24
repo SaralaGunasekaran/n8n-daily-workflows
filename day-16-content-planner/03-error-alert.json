@@ -1,0 +1,88 @@
+{
+  "name": "Day 16: Content Planner 3 - Error Alert",
+  "nodes": [
+    {
+      "id": "edf0dcb7-7df2-4e21-a014-26b64a85c565",
+      "name": "When the Planner Fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "70c75eb5-c9f3-4603-802f-6baf3076453c",
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const j = $input.first().json;\nconst clean = (v) => String(v ?? '').replace(/[<>&]/g, ' ').slice(0, 500);\nconst ex = j.execution || {};\nreturn [{ json: { text: `<b>Content planner needs attention</b>\\nWorkflow: ${clean(j.workflow && j.workflow.name)}\\nStep: ${clean(ex.lastNodeExecuted)}\\nError: ${clean(ex.error && ex.error.message)}${ex.url ? '\\nOpen: ' + ex.url : ''}` } }];"
+      }
+    },
+    {
+      "id": "b8ce6e9c-dc82-4667-9d8b-676ac0a6cd65",
+      "name": "Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "When the Planner Fails": {
+      "main": [
+        [
+          {
+            "node": "Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "name": "Day 16: Content Planner Setup (run once)",
+  "nodes": [
+    {
+      "id": "dd22f4b4-1e9b-4aa9-9318-55b4777db04f",
+      "name": "Run Setup Once",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "33e1b6dc-595d-4c4e-99a7-05437ae3ec09",
+      "name": "Create Content Planner Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        300,
+        300
+      ],
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "create",
+        "title": "Content Planner",
+        "sheetsUi": {
+          "sheetValues": [
+            {
+              "title": "Settings"
+            },
+            {
+              "title": "Weekly Plan"
+            },
+            {
+              "title": "Calendar"
+            },
+            {
+              "title": "Trend Log"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "019b4802-252a-4a7d-861e-4a847a7c796a",
+      "name": "Prepare Tabs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Creates the starting content of the sheet, with a private key for your planner page\nconst key = Array.from({ length: 32 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');\nconst data = [\n  { range: 'Settings!A1', values: [['Setting', 'Value', 'Help'],\n    ['Brand name', 'Your Brand', 'Shown on the planner page'],\n    ['What you talk about', 'Practical AI and n8n automation for small businesses, HR teams and education platforms', 'One sentence. The AI uses it to judge each trend'],\n    ['Audience', 'Small business owners and working professionals in India', 'Who reads your posts'],\n    ['Topics', 'AI agents business | workflow automation | AI tools small business | WhatsApp business automation | AI jobs hiring | AI education teachers', 'Up to 8 search topics, separated by |'],\n    ['Avoid', 'Politics, religion, crime, accidents, celebrity gossip, stock tips', 'Never plan posts about these'],\n    ['Country code', 'IN', 'Two letters, for local news and searches'],\n    ['Days to plan ahead', '7', 'How far ahead the calendar is filled'],\n    ['New ideas per run', '5', 'Most ideas added in one run, up to 8'],\n    ['Content studio form', '', 'Optional. The form link from the Day 15 content studio'],\n    ['Page key', key, 'Opens your planner page. Change it if the link is shared by mistake']] },\n  { range: 'Weekly Plan!A1', values: [['Day', 'Time', 'Format'], ['Monday', '09:30', 'LinkedIn post'], ['Tuesday', '18:00', 'Reel'], ['Wednesday', '09:30', 'Carousel'], ['Thursday', '09:30', 'LinkedIn post'], ['Friday', '10:00', 'Newsletter']] },\n  { range: 'Calendar!A1', values: [['Idea ID', 'Created At', 'Status', 'Publish At', 'Format', 'Title', 'Hook', 'Angle', 'Key Points', 'Your Story', 'Facts', 'Search Phrase', 'Trend Score', 'Why Trending', 'Source Title', 'Source Name', 'Source Link', 'Checks', 'Version', 'Updated At', 'Post Link']] },\n  { range: 'Trend Log!A1', values: [['Seen At', 'Trend', 'Topic', 'Score', 'Freshness', 'Coverage', 'Demand', 'Topic Fit', 'Why', 'Source', 'Link', 'Used']] }\n];\nreturn [{ json: { spreadsheetId: $input.first().json.spreadsheetId, body: { valueInputOption: 'RAW', data } } }];\n"
+      }
+    },
+    {
+      "id": "db8e5c6b-1d97-432a-9d7d-c0718d21c340",
+      "name": "Fill Tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run Setup Once": {
+      "main": [
+        [
+          {
+            "node": "Create Content Planner Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Content Planner Sheet": {
+      "main": [
+        [
+          {
+            "node": "Prepare Tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Tabs": {
+      "main": [
+        [
+          {
+            "node": "Fill Tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  }
+}
